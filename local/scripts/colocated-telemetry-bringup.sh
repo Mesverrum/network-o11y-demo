@@ -72,6 +72,16 @@ if ! bash scripts/post-telemetry-config.sh; then
   exit 1
 fi
 
+if [[ "${LAB_LOG_EVENTS:-1}" == "1" ]] && [[ "${LAB_LOG_DISABLE:-0}" != "1" ]]; then
+  bash scripts/lab-log-events.sh start || log "lab-log-events start skipped"
+fi
+
+if command -v systemctl >/dev/null 2>&1 && [[ -f scripts/lab-journal-otlp.service ]]; then
+  install -m 0644 scripts/lab-journal-otlp.service /etc/systemd/system/lab-journal-otlp.service
+  systemctl daemon-reload
+  systemctl enable --now lab-journal-otlp.service || log "lab-journal-otlp start failed"
+fi
+
 bash scripts/colocated-telemetry-sanity.sh
 
 make traffic || true

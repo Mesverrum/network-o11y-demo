@@ -48,6 +48,13 @@ subscriptions:
     stream-mode: sample
     sample-interval: 30s
 
+  state_events:
+    paths:
+      - /interface[name=*]/oper-state
+      - /interface[name=*]/admin-state
+      - /network-instance[name=default]/protocols/bgp/neighbor/session-state
+    stream-mode: on-change
+
 outputs:
   alloy:
     type: otlp

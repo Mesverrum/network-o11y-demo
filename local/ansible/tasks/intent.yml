@@ -1,0 +1,44 @@
+---
+# intent.yml — the shared "what should this device look like" task list.
+#
+# golden-config.yml imports it with intent_check_mode=false (enforce).
+# drift-check.yml  imports it with intent_check_mode=true  (report only, never commit).
+#
+# Every task uses nokia.srlinux.config, which runs the SR Linux `diff` RPC first: no diff → ok,
+# diff → changed (and committed unless check mode). diff: true returns the device-rendered diff
+# so runner.py can ship it to Loki as the change record.
+
+- name: System information from NetBox (site / rack)
+  nokia.srlinux.config:
+    update:
+      - path: /system/information
+        value:
+          location: "{{ site | default('unknown-site') }} / {{ rack | default('no-rack') }}"
+          contact: "{{ golden.contact }}"
+  check_mode: "{{ intent_check_mode | bool }}"
+  diff: true
+
+- name: Interface description and admin-state from NetBox
+  nokia.srlinux.config:
+    update:
+      - path: "/interface[name={{ item.name }}]"
+        value: >-
+          {{ {'admin-state': ('enable' if item.enabled | default(true) else 'disable')}
+             | combine({'description': item.description} if (item.description | default('')) | length > 0 else {}) }}
+  loop: "{{ managed_interfaces }}"
+  loop_control:
+    label: "{{ item.name }} {{ 'enable' if item.enabled | default(true) else 'disable' }} '{{ item.description | default('') }}'"
+  check_mode: "{{ intent_check_mode | bool }}"
+  diff: true
+
+- name: eBGP underlay neighbor peer-as from git intent
+  nokia.srlinux.config:
+    update:
+      - path: "/network-instance[name=default]/protocols/bgp/neighbor[peer-address={{ item.ip }}]"
+        value:
+          peer-as: "{{ item.peer_as | int }}"
+  loop: "{{ (golden.bgp[inventory_hostname] | default({})).neighbors | default([]) }}"
+  loop_control:
+    label: "{{ item.ip }} peer-as {{ item.peer_as }}"
+  check_mode: "{{ intent_check_mode | bool }}"
+  diff: true

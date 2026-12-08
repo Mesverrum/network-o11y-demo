@@ -260,7 +260,8 @@ gNMI targets, and flow/event destinations before restarting the collectors.
 | `make alloy-syslog-up` | Render `otelcol.receiver.syslog`, recreate Alloy, retarget SRL remote syslog |
 | `make alloy-netflow-up` | Render `otelcol.receiver.netflow` + signaltometrics (ports 2055/6344; ktranslate stays) |
 | `make emit-events` | One-shot: configure syslog+traps, flap links for real device events (also runs once when events-loop starts) |
-| `make events-loop` / `events-stop` / `events-status` | Background: synthetic traps every 3m + real flaps every 5m (**on by default** after `make up`; `LAB_AUTO_EVENTS=0` to skip) |
+| `make events-loop` / `events-stop` / `events-status` | Background: synthetic traps every 3m + real flaps every 5m (**on by default** after `make up` unless `fault-rotation` is running; `LAB_AUTO_EVENTS=0` to skip) |
+| `make fault-rotate` / `fault-rotate-stop` / `fault-rotate-status` | One scripted fault at a time (events, workshop port, both WAN circuits, Ansible bad change, CLI edit, join-fault). Colocated: `python3 local/scripts/ssm-fault-rotation.py` |
 | `make traffic` / `traffic-stop` / `traffic-status` | ongoing UDP iperf (steady+burst+reverse) + ICMP (**on by default** after `make up`; `LAB_AUTO_TRAFFIC=0` to skip) |
 | `make north-south-flows` | re-apply dual softflowd (eth0 mgmt + eth1 EVPN) + internet probes on a **running** lab |
 | `make internet-probes` / `internet-probes-stop` / `internet-probes-status` | HTTPS probes via client mgmt eth0 for **geomap** `network_peer_country` (**on by default**; targets in `fixtures/internet-probe-targets.txt`; `LAB_AUTO_INTERNET_PROBES=0` to skip) |

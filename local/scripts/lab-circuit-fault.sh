@@ -13,9 +13,55 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CATALOG="${LAB_CIRCUITS_FILE:-$ROOT/fixtures/lab-circuits.json}"
+EMIT="${ROOT}/scripts/lab-telemetry-emit.py"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
+
+audit_mutation() {
+  local action="$1" state="$2" result="$3" detail="$4"
+  local actor="${LAB_ACTOR:-${USER:-cli}}"
+  local sev="INFO" nb_kind="info" active="0"
+  if [[ "$action" == "disable" ]]; then
+    sev="WARN"
+    nb_kind="warning"
+    active="1"
+  fi
+  if [[ -f "${ROOT}/scripts/lab-log.sh" ]]; then
+    LAB_LOG_DISABLE="${LAB_LOG_DISABLE:-0}" bash -c '
+      source "$1" >/dev/null 2>&1 || exit 0
+      lab_log_action circuit-fault "$2"
+    ' _ "${ROOT}/scripts/lab-log.sh" "action=${action} circuit=${circuit} node=${NODE} iface=${IFACE} actor=${actor} result=${result}" || true
+  fi
+  if [[ -f "${EMIT}" ]]; then
+    python3 "${EMIT}" log \
+      --service "lab-fault-automation" \
+      --severity "${sev}" \
+      --event "circuit_fault" \
+      --story "${circuit,,}" \
+      --circuit-id "${circuit}" \
+      --device "${NODE}" \
+      --interface "${IFACE}" \
+      --peer-node "${PEER_NODE}" \
+      --peer-interface "${PEER_IFACE}" \
+      --actor "${actor}" \
+      --action "${action}" \
+      --result "${result}" \
+      --command "set / interface ${IFACE} admin-state ${state}; commit stay" \
+      --detail "${detail}" \
+      --body "${action} ${circuit} (${NODE} ${IFACE}) — ${DESC} [actor=${actor}]" \
+      --netbox-journal "${nb_kind}" || true
+    python3 "${EMIT}" fault-state \
+      --story "${circuit,,}" \
+      --phase "${action}" \
+      --summary "${NODE} ${IFACE} (${circuit}) admin-${state}" \
+      --device "${NODE}" \
+      --interface "${IFACE}" \
+      --circuit-id "${circuit}" \
+      --actor "${actor}" \
+      --active "${active}" || true
+  fi
+}
 
 cmd="${1:-status}"
 circuit="${2:-}"
@@ -96,12 +142,24 @@ emit_status() {
 case "$cmd" in
   disable)
     info "Disabling ${circuit} (${NODE} ${IFACE}) — ${DESC}"
-    sr_admin "$NODE" "$IFACE" disable
+    if sr_admin "$NODE" "$IFACE" disable; then
+      audit_mutation disable disable ok "desc=${DESC}"
+    else
+      rc=$?
+      audit_mutation disable disable failed "exit=${rc} desc=${DESC}"
+      exit "$rc"
+    fi
     emit_status
     ;;
   enable)
     info "Enabling ${circuit} (${NODE} ${IFACE})"
-    sr_admin "$NODE" "$IFACE" enable
+    if sr_admin "$NODE" "$IFACE" enable; then
+      audit_mutation enable enable ok "desc=${DESC}"
+    else
+      rc=$?
+      audit_mutation enable enable failed "exit=${rc} desc=${DESC}"
+      exit "$rc"
+    fi
     emit_status
     ;;
   status)

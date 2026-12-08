@@ -18,6 +18,7 @@ source "${ROOT}/scripts/collector-runtime-ready.sh"
 STATE_DIR="${ROOT}/state"
 PID_FILE="${STATE_DIR}/events-loop.pid"
 LOG_FILE="${STATE_DIR}/events-loop.log"
+EMIT="${ROOT}/scripts/lab-telemetry-emit.py"
 TRAPS_INTERVAL_SEC="${TRAPS_INTERVAL_SEC:-180}"
 EMIT_INTERVAL_SEC="${EMIT_INTERVAL_SEC:-300}"
 LAB_AUTO_SYNTHETIC_TRAPS="${LAB_AUTO_SYNTHETIC_TRAPS:-0}"
@@ -49,6 +50,16 @@ stop() {
   sleep 1
   if kill -0 "${pid}" 2>/dev/null; then
     kill -9 -- "-${pid}" 2>/dev/null || kill -9 "${pid}" 2>/dev/null || true
+  fi
+  if [[ -f "${EMIT}" ]]; then
+    python3 "${EMIT}" log \
+      --service "lab-fault-automation" \
+      --severity "INFO" \
+      --event "events_loop_lifecycle" \
+      --story "events" \
+      --action "stop" \
+      --result "ok" \
+      --body "Stopped events-loop (was pid ${pid})" || true
   fi
   info "Stopped"
 }
@@ -133,6 +144,17 @@ start() {
     bash "${ROOT}/scripts/events-loop.sh" _run \
     >>"${LOG_FILE}" 2>&1 < /dev/null &
   echo $! >"${PID_FILE}"
+  if [[ -f "${EMIT}" ]]; then
+    python3 "${EMIT}" log \
+      --service "lab-fault-automation" \
+      --severity "INFO" \
+      --event "events_loop_lifecycle" \
+      --story "events" \
+      --action "start" \
+      --result "ok" \
+      --detail "emit_interval=${EMIT_INTERVAL_SEC}s synthetic=${LAB_AUTO_SYNTHETIC_TRAPS}" \
+      --body "Started events-loop (emit=${EMIT_INTERVAL_SEC}s synthetic=${LAB_AUTO_SYNTHETIC_TRAPS})" || true
+  fi
   sleep 2
   status
 }

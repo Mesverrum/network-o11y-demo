@@ -82,17 +82,17 @@ discovery.relabel "lab_logs" {
     target_label  = "container"
   }
 
-  // Skip ktranslate*: those already tee logs over OTLP (--tee_logs=true).
+  // Skip ktranslate* (already teed via --tee_logs=true) and alloy (shipped via alloy_self).
   rule {
     source_labels = ["container"]
-    regex         = ".*ktranslate.*"
+    regex         = "(.*ktranslate.*|alloy)"
     action        = "drop"
   }
 
-  // Keep Clos nodes + telemetry sidecars (compose names / clab short names).
+  // Keep Clos nodes + telemetry/SoT sidecars (compose names / clab short names).
   rule {
     source_labels = ["container"]
-    regex         = "(alloy|gnmic|topology_exporter|spine1|leaf1|leaf2|leaf-br1|leaf-br2|client1|client2|client-br1|client-br2)"
+    regex         = "(gnmic|flow_dns|snmp_discovery|telegraf_flex_poc|topology[-_]exporter.*|(clab-[^-]+-)?(spine[0-9]+|leaf.*|client.*)|netbox.*|orb-agent|diode.*|ansible-runner.*)"
     action        = "keep"
   }
 

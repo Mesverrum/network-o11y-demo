@@ -1,0 +1,20 @@
+[Unit]
+Description=Rotate scripted network-lab faults (one story at a time)
+After=docker.service k3s.service
+Wants=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/network-o11y-demo/local
+Environment=LAB_FABRIC_PROFILE=colocated
+Environment=COLLECTOR_RUNTIME=k3s
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+EnvironmentFile=-/etc/fault-rotation.env
+ExecStart=/usr/bin/python3 /opt/network-o11y-demo/local/scripts/fault-rotation.py run
+TimeoutStopSec=600
+KillMode=mixed
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

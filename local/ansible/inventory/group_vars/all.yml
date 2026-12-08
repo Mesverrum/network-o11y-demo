@@ -1,0 +1,25 @@
+---
+# Loaded because it sits next to inventory/netbox.yml. Ansible does not read
+# ansible/group_vars/ when the inventory file lives in a subdirectory.
+#
+# Connection: nokia.srlinux modules talk JSON-RPC to SR Linux through ansible.netcommon.httpapi.
+# JSON-RPC runs on network-instance mgmt (ContainerLab `clab` bridge); scripts/ansible-demo.sh prep
+# enables it on every fabric node. ContainerLab default credentials; override with SRL_USER/SRL_PASSWORD.
+ansible_connection: ansible.netcommon.httpapi
+ansible_network_os: nokia.srlinux.srlinux
+ansible_httpapi_port: 443
+ansible_httpapi_use_ssl: true
+ansible_httpapi_validate_certs: false
+ansible_user: "{{ lookup('env', 'SRL_USER') | default('admin', true) }}"
+ansible_password: "{{ lookup('env', 'SRL_PASSWORD') | default('NokiaSrl1!', true) }}"
+
+# nb_inventory sets ansible_host from primary_ip4 (address only, no prefix). Do not override
+# it here: the hostvar is an object, and templating it makes httpapi dial a dict.
+
+# Interfaces Ansible is allowed to manage from NetBox intent: physical ethernet ports only.
+# mgmt0 / system0 / subinterfaces are never touched — losing mgmt is not a demo.
+managed_interfaces: >-
+  {{ interfaces | default([])
+     | rejectattr('mgmt_only', 'equalto', true)
+     | selectattr('name', 'match', '^ethernet-[0-9]+/[0-9]+$')
+     | list }}

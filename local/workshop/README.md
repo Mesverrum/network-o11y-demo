@@ -34,7 +34,7 @@ python local/scripts/ssm-workshop-inject-fault.py start
 python local/scripts/ssm-workshop-inject-fault.py stop
 ```
 
-On the colocated host: `make -C local workshop-fault` / `workshop-fault-stop`. Stop `events-loop` before the healthy explore so background flaps are not the incident.
+On the colocated host: `make -C local workshop-fault` / `workshop-fault-stop`. Stop `events-loop` before the healthy explore so background flaps are not the incident. If `fault-rotation.service` is active, stop it first (`systemctl stop fault-rotation` or `make -C local fault-rotate-stop`). It will replace the hunt on its own clock.
 
 **Design-partner / inhibit demo (not Lab 5):** WAN parent is `spine1 ethernet-1/3` (`WAN-HQ-BR1`) or `ethernet-1/4` (`WAN-HQ-BR2`). Toggle from Grafana UID `lab-circuit-fault` after `python local/scripts/provision-lab-circuit-fault.py`. Do not use that board during the student hunt.
 

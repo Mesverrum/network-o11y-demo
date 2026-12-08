@@ -39,6 +39,7 @@ services:
       - ./alloy/snmp-trap.generated.alloy:/config/snmp-trap.generated.alloy:ro
       - ./alloy/netflow.generated.alloy:/config/netflow.generated.alloy:ro
       - ./alloy/remotecfg.generated.alloy:/config/remotecfg.generated.alloy:ro
+      - ./alloy/host.generated.alloy:/config/host.generated.alloy:ro
       - ./alloy/snmp-network.yml:/etc/alloy/snmp-network.yml:ro
       - ./fixtures/alloy-snmp/mibs:/etc/alloy/mibs:ro
       - ./alloy/fingerprinters.yml:/etc/alloy/fingerprinters.yml:ro

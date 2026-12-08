@@ -1,0 +1,11 @@
+[Unit]
+Description=Colocated lab watch (one remediation pass)
+After=docker.service k3s.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/network-o11y-demo/local
+Environment=LAB_FABRIC_PROFILE=colocated
+Environment=KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+ExecStart=/bin/bash /opt/network-o11y-demo/local/scripts/colocated-watch.sh
+TimeoutStartSec=180

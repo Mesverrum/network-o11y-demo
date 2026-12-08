@@ -1,0 +1,45 @@
+{
+  "_comment": "Catalog of 'change that goes badly' scenarios. runner.py reads target/title; playbooks/bad-change.yml applies `update`. Remediation is always playbooks/golden-config.yml (re-apply NetBox + git intent). Keep targets on the branch leaves so the HQ workshop hunt (leaf1 ethernet-1/1) and the WAN circuit-inhibit demo (spine1 ethernet-1/3,4) stay untouched.",
+  "rotation": ["iface_typo", "bgp_peer_as"],
+  "changes": {
+    "iface_typo": {
+      "target": "leaf-br2",
+      "title": "Shut unused access port ethernet-1/10 on leaf-br2",
+      "story": "The ticket said ethernet-1/10. The playbook variable said ethernet-1/1 — the live client-br2 port. Nobody noticed in review.",
+      "expect": "leaf-br2 ethernet-1/1 oper-down within one SNMP poll; linkDown trap + syslog on Events; client-br2 offline; drift-check flags leaf-br2 (NetBox says enabled).",
+      "watch": {
+        "device_name": "leaf-br2",
+        "interface": "ethernet-1/1",
+        "signal": "ifOperStatus"
+      },
+      "update": [
+        {
+          "path": "/interface[name=ethernet-1/1]",
+          "value": {
+            "admin-state": "disable",
+            "description": "decommissioned — unused port (ticket said ethernet-1/10)"
+          }
+        }
+      ]
+    },
+    "bgp_peer_as": {
+      "target": "leaf-br1",
+      "title": "HQ AS renumber: set WAN eBGP peer-as 202 on leaf-br1",
+      "story": "The HQ renumber to AS 202 is scheduled for next week. This change ran early. spine1 is still AS 201, so the WAN session cannot come up.",
+      "expect": "eBGP 192.168.31.1 leaves Established; Routing / Connections tabs show it; WAN-HQ-BR1 child alert fires with no parent (port is up — it is a config fault); drift-check flags leaf-br1 (git says peer-as 201).",
+      "watch": {
+        "device_name": "leaf-br1",
+        "peer": "192.168.31.1",
+        "signal": "tBgpPeerNgConnState"
+      },
+      "update": [
+        {
+          "path": "/network-instance[name=default]/protocols/bgp/neighbor[peer-address=192.168.31.1]",
+          "value": {
+            "peer-as": 202
+          }
+        }
+      ]
+    }
+  }
+}

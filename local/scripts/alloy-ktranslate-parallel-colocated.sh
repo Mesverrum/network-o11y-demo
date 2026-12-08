@@ -142,6 +142,15 @@ fi
 if [[ -f scripts/emit-events.sh ]]; then
   bash scripts/emit-events.sh || true
 fi
+if [[ "${LAB_LOG_EVENTS:-1}" == "1" ]] && [[ "${LAB_LOG_DISABLE:-0}" != "1" ]] && [[ -f scripts/lab-log-events.sh ]]; then
+  bash scripts/lab-log-events.sh start || true
+fi
+if command -v systemctl >/dev/null 2>&1 && [[ -f scripts/lab-journal-otlp.service ]]; then
+  install -m 0644 scripts/lab-journal-otlp.service /etc/systemd/system/lab-journal-otlp.service
+  systemctl daemon-reload
+  systemctl enable lab-journal-otlp.service || true
+  systemctl restart lab-journal-otlp.service || true
+fi
 
 info "listeners"
 ss -ulnp | grep -E ':1620|:1621|:1622|:11620|:1514|:1515|:2055|:6344|:9995|:6343|:4317' || true

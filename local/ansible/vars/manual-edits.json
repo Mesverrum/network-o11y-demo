@@ -1,0 +1,14 @@
+{
+  "_comment": "CLI edits. These are NOT Ansible playbooks. runner.py types them with sr_cli, the way an operator would. drift-check.yml is what notices. golden-config.yml puts the NetBox description back. Kept off the bad-change targets (leaf-br1 peer-as, leaf-br2 ethernet-1/1), the workshop hunt (leaf1 ethernet-1/1), and the WAN circuit ports (spine1 ethernet-1/3,4). Description only — the port stays up, which is how this story differs from a busted change ticket.",
+  "rotation": ["leaf2_uplink_description"],
+  "edits": {
+    "leaf2_uplink_description": {
+      "target": "leaf2",
+      "interface": "ethernet-1/49",
+      "description": "hand-edited on the CLI, not an Ansible change",
+      "title": "Operator edited the leaf2 uplink description on the CLI",
+      "story": "Someone typed a new interface description on leaf2. No playbook ran. NetBox still says 'Uplink to spine1'. The port stays up — this is drift, not an outage.",
+      "expect": "drift-check flags leaf2 on ethernet-1/49 description. ifOperStatus stays up. No ansible_change_active. Golden config restores the NetBox description."
+    }
+  }
+}

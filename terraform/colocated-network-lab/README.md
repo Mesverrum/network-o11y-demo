@@ -82,8 +82,12 @@ bash /opt/network-o11y-demo/local/scripts/colocated-bootstrap-recover.sh
 aws ssm start-session --target <instance-id>
 sudo journalctl -u network-o11y-fabric -f
 sudo journalctl -u network-o11y-telemetry -f
+sudo journalctl -u network-o11y-watch.service -n 40
+systemctl list-timers network-o11y-watch.timer
 kubectl get pods -n network-lab
 ```
+
+`network-o11y-watch.timer` runs `local/scripts/colocated-watch.sh` every 2 minutes. It starts a stopped fabric container, restarts `snmp_server-mgmt` when its UDP queue is full or `snmpget` times out, deletes an unhealthy `network-lab` pod, and starts the telemetry unit only when no collector pods are running. It does not redeploy ContainerLab or rerun discovery. The same action on one target waits 15 minutes before repeating.
 
 ## Verify in Grafana Cloud
 

@@ -49,6 +49,8 @@ FILES = [
     ROOT / "scripts" / "lab-circuit-fault.sh",
     ROOT / "scripts" / "lab-fault-webhook.py",
     ROOT / "scripts" / "lab-fault-webhook.service",
+    ROOT / "scripts" / "lab-telemetry-emit.py",
+    ROOT / "scripts" / "lab-log.sh",
 ]
 PROFILE, REGION = "mvr", "us-east-1"
 INSTANCE_TAG = "network-o11y-demo-colocated-lab"

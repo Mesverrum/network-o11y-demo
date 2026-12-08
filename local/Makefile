@@ -574,6 +574,53 @@ circuit-fault-status: ## Show catalogued circuit admin-state
 circuit-fault-up: ## Deploy webhook + NLB/API GW + Grafana toggle dashboard (AWS colocated)
 	python3 $(ROOT)scripts/provision-lab-circuit-fault.py
 
+.PHONY: fault-rotate fault-rotate-stop fault-rotate-status fault-rotate-clear
+fault-rotate: ## Rotate scripted faults one at a time (systemd unit on colocated)
+	bash $(ROOT)scripts/fault-rotation.sh start
+
+fault-rotate-stop: ## Stop fault rotation and clear the active story
+	bash $(ROOT)scripts/fault-rotation.sh stop
+
+fault-rotate-status: ## Show which scripted fault is active
+	bash $(ROOT)scripts/fault-rotation.sh status
+
+fault-rotate-clear: ## Clear every scripted fault without starting the rotator
+	bash $(ROOT)scripts/fault-rotation.sh clear
+
+.PHONY: ansible-prep ansible-benign ansible-drift ansible-bad ansible-manual ansible-remediate ansible-restore ansible-loop ansible-loop-stop ansible-status ansible-dash
+ansible-prep: ## NetBox+Ansible NCM demo: JSON-RPC on SRL, runner image, NetBox mgmt IPs, inventory (on-host)
+	bash $(ROOT)scripts/ansible-demo.sh prep
+
+ansible-benign: ## Run golden-config.yml (NetBox + git intent; no-op when compliant)
+	bash $(ROOT)scripts/ansible-demo.sh benign
+
+ansible-drift: ## Run drift-check.yml (check mode → ansible_drift_detected)
+	bash $(ROOT)scripts/ansible-demo.sh drift
+
+ansible-bad: ## Ansible change ticket that goes badly (VARIANT=iface_typo|bgp_peer_as, DURATION=secs)
+	bash $(ROOT)scripts/ansible-demo.sh bad $${VARIANT:-} $${DURATION:-}
+
+ansible-manual: ## CLI edit (sr_cli, not Ansible) — drift with the port still up (DURATION=secs)
+	bash $(ROOT)scripts/ansible-demo.sh manual $${DURATION:-}
+
+ansible-remediate: ## Golden config kind=remediate — clears the bad Ansible change
+	bash $(ROOT)scripts/ansible-demo.sh remediate
+
+ansible-restore: ## Golden config kind=restore — puts the NetBox description back after a CLI edit
+	bash $(ROOT)scripts/ansible-demo.sh restore
+
+ansible-loop: ## Background: golden 15m, drift 5m, bad Ansible change ~hourly, CLI edit ~45m
+	bash $(ROOT)scripts/ansible-demo.sh loop-start
+
+ansible-loop-stop: ## Stop the NetBox+Ansible demo loop
+	bash $(ROOT)scripts/ansible-demo.sh loop-stop
+
+ansible-status: ## Loop status, outstanding bad change, drift, last runs
+	bash $(ROOT)scripts/ansible-demo.sh status
+
+ansible-dash: ## Import "NetBox + Ansible — change management" board + ncm alerts (GRAFANA_URL; STACK2=1 for networko11ydev)
+	python3 $(ROOT)scripts/build-netbox-ansible-dashboard.py --import $(if $(STACK2),--stack2,)
+
 .PHONY: join-fault
 join-fault: ## Inject netem delay/loss on client eth1 (join demo talk track)
 	bash $(ROOT)scripts/join-fault.sh start

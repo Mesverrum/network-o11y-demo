@@ -519,6 +519,7 @@ data:
     # k3s: hostPath local/alloy → /snmp-sd for targets/SD files.
     # prometheus.exporter.snmp config_file stays /etc/alloy/snmp-network.yml (image).
     snmp_env.setdefault("ALLOY_SNMP_TARGETS_DIR", "/snmp-sd")
+    snmp_env.setdefault("COLLECTOR_RUNTIME", "k3s")
     subprocess.run(
         [sys.executable, str(LOCAL / "scripts" / "render-device-join.py")],
         cwd=LOCAL,
@@ -548,6 +549,12 @@ data:
         check=True,
         env=snmp_env,
     )
+    subprocess.run(
+        ["bash", str(LOCAL / "scripts" / "render-alloy-host.sh")],
+        cwd=LOCAL,
+        check=True,
+        env=snmp_env,
+    )
     alloy_cfg = read_text(LOCAL / "alloy" / "config.alloy")
     alloy_export = read_text(LOCAL / "alloy" / "otlp-export.generated.alloy")
     parts = [alloy_cfg.rstrip(), alloy_export.lstrip()]
@@ -563,6 +570,9 @@ data:
     trap_path = LOCAL / "alloy" / "snmp-trap.generated.alloy"
     if trap_path.exists():
         parts.append(read_text(trap_path).lstrip())
+    host_path = LOCAL / "alloy" / "host.generated.alloy"
+    if host_path.exists():
+        parts.append(read_text(host_path).lstrip())
     alloy_merged = "\n\n".join(parts)
     write_manifest(
         "alloy-configmap.yaml",

@@ -82,6 +82,17 @@ for d in ${SFLOW_DEVICES}; do
   [[ -n "$src_ip" && "$src_ip" != "<no value>" ]] || die "could not resolve mgmt IP for ${d} on ${CLAB_NET}"
 
   info "Configuring sFlow on ${d} (source ${src_ip})..."
+  ifaces="$(docker exec "$d" bash -c "sr_cli -c 'info from running interface ethernet-1/*'" 2>/dev/null \
+    | grep -E '^[[:space:]]*interface ethernet-1/[0-9]+' \
+    | grep -oE 'ethernet-1/[0-9]+' \
+    | sort -u -V || true)"
+  if [[ -z "${ifaces}" ]]; then
+    ifaces="ethernet-1/1 ethernet-1/2"
+  fi
+  sflow_ifaces=""
+  for ifc in ${ifaces}; do
+    sflow_ifaces+=$'\n'"set / interface ${ifc} sflow admin-state enable"
+  done
   rendered="${extra//__SRC__/${src_ip}}"
   docker exec -i "$d" bash -c "sr_cli -ed" <<EOF
 set / system sflow admin-state enable
@@ -90,9 +101,7 @@ set / system sflow collector 1 collector-address ${sflow_ip}
 set / system sflow collector 1 network-instance mgmt
 set / system sflow collector 1 source-address ${src_ip}
 set / system sflow collector 1 port ${SFLOW_PORT}
-${rendered}
-set / interface ethernet-1/1 sflow admin-state enable
-set / interface ethernet-1/2 sflow admin-state enable
+${rendered}${sflow_ifaces}
 commit stay
 EOF
 done

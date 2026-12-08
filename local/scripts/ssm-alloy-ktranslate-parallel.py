@@ -22,6 +22,7 @@ FILES = [
     "local/scripts/render-alloy-snmp-scrape.sh",
     "local/scripts/render-alloy-snmp-trap.sh",
     "local/scripts/render-alloy-remotecfg.sh",
+    "local/scripts/render-alloy-host.sh",
     "local/scripts/render-device-join.py",
     "local/scripts/alloy-snmp-discover.sh",
     "local/scripts/alloy-ktranslate-parallel-colocated.sh",
@@ -36,8 +37,17 @@ FILES = [
     "local/scripts/fabric-nodes.sh",
     "local/scripts/grafana-env.sh",
     "local/scripts/collector-clab-ip.sh",
-    "local/scripts/collector-runtime-ready.sh",
     "local/scripts/colocated-telemetry-sanity.sh",
+    "local/scripts/colocated-watch.sh",
+    "local/scripts/lab-journal-otlp.py",
+    "local/scripts/lab-journal-otlp.service",
+    "local/scripts/lab-telemetry-emit.py",
+    "local/scripts/lab-log.sh",
+    "local/scripts/lab-log-events.sh",
+    "local/scripts/lab-path.sh",
+    "local/alloy/config.alloy",
+    "local/gnmic/gnmic-colocated.yaml",
+    "local/gnmic/gnmic.yaml",
     "local/templates/k8s/alloy.yaml.tmpl",
     "local/templates/discovery.yaml.tmpl",
     "local/templates/poller.yaml.tmpl",
@@ -120,7 +130,7 @@ def sync_file(rel: str) -> list[str]:
         f'mkdir -p "$(dirname "{dest}")"',
         f"echo {b64} | base64 -d > \"{dest}\"",
     ]
-    if rel.endswith(".sh"):
+    if rel.endswith((".sh", ".py")):
         cmds += [f'chmod +x "{dest}"', f"sed -i 's/\\r$//' \"{dest}\""]
     else:
         cmds.append(f"sed -i 's/\\r$//' \"{dest}\" || true")

@@ -1,0 +1,24 @@
+---
+# drift-check.yml — does the device still match NetBox + git intent? Check mode only, never commits.
+#
+# A task reporting `changed` here means the device has drifted from intent. Two different causes,
+# and they are not the same story:
+#   - a bad Ansible change ticket is still applied (ansible_change_active=1, and something is down)
+#   - someone edited the box on the CLI (ansible_manual_edit_active=1, port stays up)
+# runner.py turns per-host changed into ansible_drift_detected{device_name}.
+#
+#   ansible-playbook playbooks/drift-check.yml --diff
+#
+# Exit code is 0 even with drift (check mode); runner.py reads the per-host `changed` count from the
+# JSON callback and ships ansible_drift_detected{device_name} = 0|1 so Grafana can alert on it.
+- name: Drift check against NetBox + git intent (check mode)
+  hosts: "{{ target_hosts | default('platform_sr_linux') }}"
+  gather_facts: false
+  vars_files:
+    - ../vars/golden.yml
+  vars:
+    intent_check_mode: true
+
+  tasks:
+    - name: Compare intent (NetBox interfaces + site, git BGP)
+      ansible.builtin.import_tasks: ../tasks/intent.yml

@@ -1,0 +1,17 @@
+[Unit]
+Description=Stream lab systemd & security journals to Alloy OTLP/HTTP
+After=network-online.target k3s.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/network-o11y-demo/local
+Environment=LAB_FABRIC_PROFILE=colocated
+Environment=ALLOY_OTLP_HTTP=http://127.0.0.1:4318
+ExecStart=/usr/bin/python3 /opt/network-o11y-demo/local/scripts/lab-journal-otlp.py run
+Restart=always
+RestartSec=5
+User=root
+
+[Install]
+WantedBy=multi-user.target

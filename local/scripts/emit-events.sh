@@ -10,6 +10,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=fabric-nodes.sh
 source "${ROOT}/scripts/fabric-nodes.sh"
+EMIT="${ROOT}/scripts/lab-telemetry-emit.py"
 
 ENSURE_CONFIG="${ENSURE_CONFIG:-1}"
 FLAP_SECS="${FLAP_SECS:-5}"
@@ -17,6 +18,18 @@ DO_BGP="${DO_BGP:-1}"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
+
+if [[ -f "${EMIT}" ]]; then
+  python3 "${EMIT}" log \
+    --service "lab-fault-automation" \
+    --severity "INFO" \
+    --event "emit_events_begin" \
+    --story "events" \
+    --device "leaf1,leaf2,leaf-br1,leaf-br2" \
+    --action "flap_cycle" \
+    --detail "flap_secs=${FLAP_SECS} do_bgp=${DO_BGP} profile=${LAB_FABRIC_PROFILE}" \
+    --body "Starting link-flap event cycle (flap=${FLAP_SECS}s do_bgp=${DO_BGP})" || true
+fi
 
 if [[ "${ENSURE_CONFIG}" == "1" ]]; then
   info "Ensuring syslog + SNMP trap destinations..."
@@ -61,6 +74,19 @@ if [[ "${LAB_FABRIC_PROFILE}" == "colocated" ]]; then
   info "Branch office link flaps (leaf-br1 / leaf-br2 client ports)..."
   flap_iface leaf-br1 ethernet-1/1
   flap_iface leaf-br2 ethernet-1/1
+fi
+
+if [[ -f "${EMIT}" ]]; then
+  python3 "${EMIT}" log \
+    --service "lab-fault-automation" \
+    --severity "INFO" \
+    --event "emit_events_end" \
+    --story "events" \
+    --device "leaf1,leaf2,leaf-br1,leaf-br2" \
+    --action "flap_cycle" \
+    --result "ok" \
+    --detail "flap_secs=${FLAP_SECS} do_bgp=${DO_BGP} profile=${LAB_FABRIC_PROFILE}" \
+    --body "Completed link-flap event cycle (flap=${FLAP_SECS}s do_bgp=${DO_BGP})" || true
 fi
 
 info "Events emitted. Wait ~30–60s then check:"

@@ -1,0 +1,27 @@
+---
+# Config intent held in git (the "NCM" half of NetBox + git + Ansible).
+#
+# NetBox owns inventory, sites, racks, interfaces (description / enabled). This file owns the
+# parts of config that are not inventory: contact string, eBGP underlay peer-as.
+# Colocated 3-site Clos (spine1 AS201; leaf1 101, leaf2 102, leaf-br1 103, leaf-br2 104).
+golden:
+  contact: "netops@lab.example — managed by Ansible (NetBox + git)"
+  bgp:
+    spine1:
+      neighbors:
+        - { ip: 192.168.11.0, peer_as: 101 }
+        - { ip: 192.168.21.0, peer_as: 102 }
+        - { ip: 192.168.31.0, peer_as: 103 }
+        - { ip: 192.168.41.0, peer_as: 104 }
+    leaf1:
+      neighbors:
+        - { ip: 192.168.11.1, peer_as: 201 }
+    leaf2:
+      neighbors:
+        - { ip: 192.168.21.1, peer_as: 201 }
+    leaf-br1:
+      neighbors:
+        - { ip: 192.168.31.1, peer_as: 201 }
+    leaf-br2:
+      neighbors:
+        - { ip: 192.168.41.1, peer_as: 201 }

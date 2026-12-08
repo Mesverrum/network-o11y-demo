@@ -139,4 +139,11 @@ systemctl start network-o11y-fabric.service
 log "starting telemetry (k3s collectors)"
 systemctl start network-o11y-telemetry.service
 
+log "enabling colocated watch timer + journal streamer"
+install -m 0644 "${LAB_ROOT}/scripts/network-o11y-watch.service" /etc/systemd/system/network-o11y-watch.service
+install -m 0644 "${LAB_ROOT}/scripts/network-o11y-watch.timer" /etc/systemd/system/network-o11y-watch.timer
+install -m 0644 "${LAB_ROOT}/scripts/lab-journal-otlp.service" /etc/systemd/system/lab-journal-otlp.service
+systemctl daemon-reload
+systemctl enable --now network-o11y-watch.timer lab-journal-otlp.service
+
 log "fabric=$(systemctl is-active network-o11y-fabric) telemetry=$(systemctl is-active network-o11y-telemetry)"

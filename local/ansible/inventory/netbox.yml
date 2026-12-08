@@ -1,0 +1,38 @@
+---
+# NetBox dynamic inventory — the device list Ansible touches is the device list NetBox says exists.
+#
+# NetBox is IPAM/DCIM source of truth; git (vars/golden.yml) is config intent; Grafana shows
+# whether the devices actually look like that. No static hosts file.
+#
+# Env (set by runner.py — inventory plugins do not render {{ lookup('env') }} here):
+#   NETBOX_API    plugin name for the API URL (runner maps it from NETBOX_URL / NETBOX_HOST_URL)
+#   NETBOX_TOKEN  v2 "nbt_…" token → Bearer auth (collection auto-detects); v1 tokens still work
+#
+# Inspect:
+#   ansible-inventory --graph
+#   ansible-inventory --host leaf-br1
+plugin: netbox.netbox.nb_inventory
+
+validate_certs: false
+
+# Only active devices; clients are in the inventory too (they are NetBox devices) but every
+# playbook targets platform_sr_linux, so Ansible never tries to reach the Linux clients.
+query_filters:
+  - status: active
+
+# plurals: false → singular keys. Group names: platform_sr_linux, site_branch1, role_branch_edge
+# (hyphens in NetBox slugs become underscores). device_role is not a valid group_by key; role is.
+plurals: false
+group_names_raw: false
+group_by:
+  - platform
+  - site
+  - role
+  - manufacturer
+
+# primary_ip4 becomes ansible_host (prep syncs live clab mgmt IPs into NetBox first).
+ansible_host_dns_name: false
+
+# Interface intent (name / description / enabled) rides along as hostvars["interfaces"].
+interfaces: true
+config_context: true

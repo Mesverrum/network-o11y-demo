@@ -1,0 +1,43 @@
+---
+# bad-change.yml — a change ticket that goes badly. Data-driven from vars/bad-changes.json.
+#
+# This is the scenario SolarWinds NCM sells "config change correlation" for: an approved change,
+# applied by automation, breaks something. Grafana gets the Ansible run as a log + annotation,
+# the device trap/syslog, the SNMP state change, and the drift-check result — all on one time axis.
+#
+# Remediation is NOT a special playbook: re-run golden-config.yml (NetBox + git intent wins).
+#
+#   ansible-playbook playbooks/bad-change.yml -e variant=iface_typo -e bad_target=leaf-br2
+#   ansible-playbook playbooks/bad-change.yml -e variant=bgp_peer_as -e bad_target=leaf-br1
+#
+# runner.py reads the catalog and passes variant/bad_target so `hosts:` can be templated.
+- name: "Change ticket {{ lookup('env', 'CHANGE_ID') | default('CHG-adhoc', true) }}"
+  hosts: "{{ bad_target }}"
+  gather_facts: false
+  vars_files:
+    - ../vars/bad-changes.json
+  vars:
+    variant: iface_typo
+    change_id: "{{ lookup('env', 'CHANGE_ID') | default('CHG-adhoc', true) }}"
+    bad: "{{ changes[variant] }}"
+
+  tasks:
+    - name: Guard — catalogued variant and target must match
+      ansible.builtin.assert:
+        that:
+          - variant in changes
+          - inventory_hostname == bad.target
+        fail_msg: "variant {{ variant }} targets {{ bad.target | default('?') }}, not {{ inventory_hostname }}"
+
+    - name: "Apply ticket: {{ bad.title }}"
+      nokia.srlinux.config:
+        update:
+          - path: "{{ item.path }}"
+            value: >-
+              {{ item.value | combine({'description': change_id ~ ': ' ~ item.value.description})
+                 if item.value.description is defined else item.value }}
+      # bad['update'] — `bad.update` is dict.update, not the catalog key.
+      loop: "{{ bad['update'] }}"
+      loop_control:
+        label: "{{ item.path }}"
+      diff: true

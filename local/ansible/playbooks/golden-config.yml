@@ -1,0 +1,23 @@
+---
+# golden-config.yml — enforce intended state from NetBox (inventory, interfaces, site) + git (vars/golden.yml).
+#
+# This is the change that goes well, and the fix for both of the other stories:
+#   kind=remediate  puts intent back after a bad Ansible change ticket
+#   kind=restore    puts intent back after a CLI edit
+# Idempotent. SR Linux's diff RPC commits only when the device differs, so a clean run
+# reports 0 changed. There is no banner stamp.
+#
+#   ansible-playbook playbooks/golden-config.yml                      # all SR Linux devices
+#   ansible-playbook playbooks/golden-config.yml --limit leaf-br1     # one device
+#   ansible-playbook playbooks/golden-config.yml --check --diff       # what would change
+- name: Enforce golden config from NetBox + git
+  hosts: "{{ target_hosts | default('platform_sr_linux') }}"
+  gather_facts: false
+  vars_files:
+    - ../vars/golden.yml
+  vars:
+    intent_check_mode: false
+
+  tasks:
+    - name: Apply intent (NetBox interfaces + site, git BGP)
+      ansible.builtin.import_tasks: ../tasks/intent.yml
