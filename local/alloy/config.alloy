@@ -63,8 +63,26 @@ otelcol.receiver.otlp "default" {
       otelcol.processor.filter.drop_gnmic_topology.input,
       otelcol.processor.filter.keep_gnmic_topology.input,
     ]
-    logs    = [otelcol.processor.resourcedetection.default.input]
+    logs    = [otelcol.processor.filter.drop_orb_debug.input]
     traces  = [otelcol.processor.resourcedetection.default.input]
+  }
+}
+
+// orb-agent exports its own logs over OTLP at debug level ("entity for ingestion" per
+// entity per SNMP crawl, ~900 lines/s on the colocated lab). Orb has no log level
+// setting, so drop debug/trace for that service here. severity_number 0 (unset) and
+// INFO and above pass untouched.
+otelcol.processor.filter "drop_orb_debug" {
+  error_mode = "ignore"
+
+  logs {
+    log_record = [
+      `resource.attributes["service.name"] == "orb-agent" and log.severity_number > 0 and log.severity_number < SEVERITY_NUMBER_INFO`,
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.resourcedetection.default.input]
   }
 }
 
