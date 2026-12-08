@@ -115,6 +115,15 @@ loki.source.docker "lab" {
 loki.process "lab_docker" {
   stage.docker { }
 
+  // loki.source.docker starts at the beginning of a container log when it has no saved
+  // position. Some lab containers (diode reconciler, orb-agent) carry multi-GB json logs
+  // from months back. Loki rejects entries older than 7d anyway, so drop anything old
+  // here and never replay history into Grafana Cloud.
+  stage.drop {
+    older_than          = "6h"
+    drop_counter_reason = "docker_log_replay_too_old"
+  }
+
   forward_to = [otelcol.receiver.loki.docker.receiver]
 }
 
