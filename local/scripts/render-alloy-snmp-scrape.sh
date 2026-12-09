@@ -20,6 +20,10 @@ TARGETS_TOPO_YML="${ROOT}/alloy/snmp-targets-topology.yml"
 # path so generate cannot hide /etc/alloy/snmp-network.yml with a stale copy.
 SNMP_TARGETS_DIR="${ALLOY_SNMP_TARGETS_DIR:-/etc/alloy}"
 SNMP_CONFIG_FILE="${ALLOY_SNMP_CONFIG_FILE:-/etc/alloy/snmp-network.yml}"
+# Upstream snmp_exporter v0.29.0 config for the stock reference scrape only.
+# Colocated k3s mounts local/alloy at /snmp-sd. Laptop compose does not, so set
+# ALLOY_STOCK_SNMP_CONFIG_FILE to a path the container can read.
+STOCK_SNMP_CONFIG_FILE="${ALLOY_STOCK_SNMP_CONFIG_FILE:-/snmp-sd/snmp-stock.yml}"
 
 if [[ -f "${ROOT}/.env" ]]; then
   set -a
@@ -114,6 +118,12 @@ esac
 fleet_snmp=0
 case "${LAB_ALLOY_FLEET_SNMP:-0}" in
   1|true|yes|on|TRUE|YES|ON) fleet_snmp=1 ;;
+esac
+# Stock snmp_exporter reference scrape: the Grafana Cloud SNMP integration
+# contract, used to diff ktranslate-aligned series against. Needs the hot tier.
+stock_ref=0
+case "${LAB_ALLOY_SNMP_STOCK_REF:-0}" in
+  1|true|yes|on|TRUE|YES|ON) stock_ref=1 ;;
 esac
 topo=0
 case "${LAB_ALLOY_SNMP_TOPOLOGY:-0}" in
@@ -379,8 +389,93 @@ prometheus.scrape "alloy_snmp_hot" {
   forward_to      = [prometheus.relabel.alloy_snmp_hot.receiver]
 }
 EOF
+      if [[ "${stock_ref}" -eq 1 ]]; then
+        cat <<'EOF'
+
+// LAB_ALLOY_SNMP_STOCK_REF=1 — stock reference, same shape as the Grafana Cloud
+// SNMP integration snippet: module system,if_mib, auth public_v2, job
+// integrations/snmp/<name>, and the integration's job_snmp / snmp_target /
+// instance relabel. config_file is the upstream snmp_exporter v0.29.0 snmp.yml
+// (local/fixtures/alloy-snmp/snmp-stock.yml, byte-identical to the one Alloy
+// embeds). The fork image's built-in config has no "system" module, so the
+// embedded default cannot be used here. Fork discovery labels are dropped so
+// the series carry only what the stock path produces.
+// collector="snmp_exporter" keeps it apart from aligned ktranslate during A/B.
+discovery.relabel "integrations_snmp" {
+  targets = discovery.snmp.fabric.targets
+
+  rule {
+    source_labels = ["snmp_tier"]
+    regex         = "hot"
+    action        = "keep"
+  }
+
+  rule {
+    target_label = "module"
+    replacement  = "system,if_mib"
+  }
+
+  rule {
+    target_label = "auth"
+    replacement  = "public_v2"
+  }
+
+  rule {
+    regex  = "device_name|snmp_tier|sysObjectID|snmp_group|snmp_aliases"
+    action = "labeldrop"
+  }
+}
+
+prometheus.exporter.snmp "integrations_snmp" {
+  // Same mount on colocated (hostPath local/alloy -> /snmp-sd) and laptop
+  // (compose mounts the library at /etc/alloy).
+  config_file           = "${STOCK_SNMP_CONFIG_FILE}"
+  config_merge_strategy = "replace"
+  targets               = discovery.relabel.integrations_snmp.output
+}
+
+prometheus.scrape "integrations_snmp" {
+  targets        = prometheus.exporter.snmp.integrations_snmp.targets
+  forward_to     = [prometheus.relabel.integrations_snmp.receiver]
+  job_name       = "integrations/snmp"
+  scrape_timeout = "30s"
+}
+
+prometheus.relabel "integrations_snmp" {
+  forward_to = [otelcol.receiver.prometheus.alloy_snmp.receiver]
+
+  rule {
+    source_labels = ["job"]
+    regex         = "(^.*snmp)\\/(.*)"
+    target_label  = "job_snmp"
+  }
+
+  rule {
+    source_labels = ["job"]
+    regex         = "(^.*snmp)\\/(.*)"
+    target_label  = "snmp_target"
+    replacement   = "$2"
+  }
+
+  rule {
+    source_labels = ["job"]
+    regex         = "(^.*snmp)\\/(.*)"
+    target_label  = "instance"
+    replacement   = "$2"
+  }
+
+  rule {
+    target_label = "collector"
+    replacement  = "snmp_exporter"
+  }
+}
+EOF
+      fi
     else
       echo "// LAB_ALLOY_SNMP_TIERS — hot scrape disabled."
+      if [[ "${stock_ref}" -eq 1 ]]; then
+        echo "// LAB_ALLOY_SNMP_STOCK_REF=1 ignored: needs the hot tier."
+      fi
     fi
     if [[ "${want_cold}" -eq 1 ]]; then
       cat <<EOF
@@ -471,4 +566,4 @@ EOF
   fi
 } > "${OUT}"
 
-echo "==> wrote ${OUT} (LAB_ALLOY_SNMP=${LAB_ALLOY_SNMP:-0} FLEET_SNMP=${LAB_ALLOY_FLEET_SNMP:-0} TIERS=${TIERS_LABEL} hot=${HOT_INTERVAL} cold=${COLD_INTERVAL})"
+echo "==> wrote ${OUT} (LAB_ALLOY_SNMP=${LAB_ALLOY_SNMP:-0} FLEET_SNMP=${LAB_ALLOY_FLEET_SNMP:-0} TIERS=${TIERS_LABEL} hot=${HOT_INTERVAL} cold=${COLD_INTERVAL} STOCK_REF=${stock_ref})"

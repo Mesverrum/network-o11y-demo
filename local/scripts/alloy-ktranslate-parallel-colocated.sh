@@ -13,12 +13,14 @@ export COLLECTOR_RUNTIME=k3s
 export LAB_FABRIC_PROFILE=colocated
 export HOME="${HOME:-/root}"
 
+_stock_ref_caller="${LAB_ALLOY_SNMP_STOCK_REF:-}"
 if [[ -f "${ROOT}/.env" ]]; then
   set -a
   # shellcheck disable=SC1091
   source <(sed 's/\r$//' "${ROOT}/.env")
   set +a
 fi
+LAB_ALLOY_SNMP_STOCK_REF="${_stock_ref_caller:-${LAB_ALLOY_SNMP_STOCK_REF:-0}}"
 
 info() { echo "==> [ktranslate-parallel] $*"; }
 
@@ -45,6 +47,7 @@ upsert_env LAB_ALLOY_FLEET_NETFLOW 0
 upsert_env LAB_ALLOY_FLEET_DISCOVERY 0
 upsert_env LAB_ALLOY_SNMP_TOPOLOGY 1
 upsert_env LAB_ALLOY_SNMP_TOPOLOGY_INTERVAL 2m
+upsert_env LAB_ALLOY_SNMP_STOCK_REF "${LAB_ALLOY_SNMP_STOCK_REF:-0}"
 
 export LAB_KTRANSLATE=1
 export LAB_ALLOY_SNMP=1
@@ -58,12 +61,29 @@ export LAB_ALLOY_FLEET_NETFLOW=0
 export LAB_ALLOY_FLEET_DISCOVERY=0
 export LAB_ALLOY_SNMP_TOPOLOGY=1
 export LAB_ALLOY_SNMP_TOPOLOGY_INTERVAL="${LAB_ALLOY_SNMP_TOPOLOGY_INTERVAL:-2m}"
+export LAB_ALLOY_SNMP_STOCK_REF="${LAB_ALLOY_SNMP_STOCK_REF:-0}"
 
 mkdir -p "${ROOT}/alloy"
 [[ -f "${ROOT}/alloy/snmp-overrides.yml" ]] || echo 'overrides: []' > "${ROOT}/alloy/snmp-overrides.yml"
 [[ -f "${ROOT}/alloy/snmp-targets.yml" ]] || echo '[]' > "${ROOT}/alloy/snmp-targets.yml"
 [[ -f "${ROOT}/alloy/snmp-targets-cold.yml" ]] || echo '[]' > "${ROOT}/alloy/snmp-targets-cold.yml"
 [[ -f "${ROOT}/alloy/snmp-targets-topology.yml" ]] || echo '[]' > "${ROOT}/alloy/snmp-targets-topology.yml"
+
+# Stock snmp_exporter v0.29.0 reference config (LAB_ALLOY_SNMP_STOCK_REF=1 only).
+# Fetched from upstream and sha256-verified, not shipped over SSM. Byte-identical to
+# the snmp.yml that Alloy embeds (see local/fixtures/alloy-snmp/snmp-stock.yml).
+STOCK_SNMP_SHA256="42324a90487757b3aadbb7bbf544d504bcbb6b6ccd09136f36543024fa02d33f"
+STOCK_SNMP_URL="https://raw.githubusercontent.com/prometheus/snmp_exporter/v0.29.0/snmp.yml"
+if [[ "${LAB_ALLOY_SNMP_STOCK_REF}" == "1" ]]; then
+  stock_file="${ROOT}/alloy/snmp-stock.yml"
+  if [[ ! -f "${stock_file}" ]] || [[ "$(sha256sum "${stock_file}" | cut -d' ' -f1)" != "${STOCK_SNMP_SHA256}" ]]; then
+    info "fetching stock snmp_exporter v0.29.0 snmp.yml"
+    curl -fsSL -m 120 -o "${stock_file}.tmp" "${STOCK_SNMP_URL}"
+    [[ "$(sha256sum "${stock_file}.tmp" | cut -d' ' -f1)" == "${STOCK_SNMP_SHA256}" ]] \
+      || { echo "ERROR: stock snmp.yml sha256 mismatch" >&2; rm -f "${stock_file}.tmp"; exit 1; }
+    mv -f "${stock_file}.tmp" "${stock_file}"
+  fi
+fi
 
 info "discovering the clab management subnet before Alloy starts"
 export SKIP_SNMP_IMAGE_EXTRACT="${SKIP_SNMP_IMAGE_EXTRACT:-1}"

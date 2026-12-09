@@ -2,6 +2,7 @@
 """Sync parallel-restore scripts to colocated EC2 and run them."""
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 import pathlib
@@ -138,12 +139,23 @@ def sync_file(rel: str) -> list[str]:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--stock-ref",
+        choices=["on", "off"],
+        help="Set LAB_ALLOY_SNMP_STOCK_REF on the host (stock snmp_exporter reference scrape).",
+    )
+    args = ap.parse_args()
     for rel in FILES:
         send(sync_file(rel), 120, pathlib.Path(rel).name.replace(".", "-"))
+    env = []
+    if args.stock_ref:
+        env.append(f"export LAB_ALLOY_SNMP_STOCK_REF={1 if args.stock_ref == 'on' else 0}")
     send(
         [
             "set -euo pipefail",
             "export KUBECONFIG=/etc/rancher/k3s/k3s.yaml",
+            *env,
             "sed -i 's/\\r$//' /opt/network-o11y-demo/local/scripts/alloy-ktranslate-parallel-colocated.sh",
             "bash /opt/network-o11y-demo/local/scripts/alloy-ktranslate-parallel-colocated.sh",
         ],
