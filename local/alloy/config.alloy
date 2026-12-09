@@ -275,6 +275,163 @@ otelcol.processor.transform "preprocessing" {
   }
 
   output {
+    metrics = [
+      otelcol.processor.resourcedetection.default.input,
+      // Additive: aligned copies of the core ktranslate SNMP series (see below).
+      otelcol.processor.filter.ktrans_align_keep.input,
+    ]
+  }
+}
+
+// --- ktranslate -> snmp_exporter alignment (additive, slice 1) --------------
+// Renames the core ktranslate SNMP metrics to the names and labels the stock
+// snmp_exporter path emits (job, instance, snmp_target, job_snmp, ifName/ifAlias/
+// ifDescr/ifIndex), so the two collectors can be diffed on the same stack.
+// Originals stay on the main path, so existing dashboards are untouched.
+// Aligned series carry collector="ktranslate"; the stock reference carries
+// collector="snmp_exporter". Counters: ktranslate sends per-poll deltas, so they
+// go through deltatocumulative to match snmp_exporter's cumulative counters.
+// Not in this slice: ifOperStatus (ktranslate only has if_OperStatus as a label),
+// CPU/memory (no stock system/if_mib equivalent on SR Linux).
+otelcol.processor.filter "ktrans_align_keep" {
+  error_mode = "ignore"
+
+  metrics {
+    metric = [
+      `not IsMatch(metric.name, "^kentik[.]snmp[.](PollingStatus|Uptime|ifHCInOctets|ifHCOutOctets)$")`,
+    ]
+  }
+
+  output {
+    metrics = [otelcol.processor.transform.ktrans_align.input]
+  }
+}
+
+otelcol.processor.transform "ktrans_align" {
+  error_mode = "ignore"
+
+  metric_statements {
+    context = "metric"
+    statements = [
+      `set(metric.name, "up") where metric.name == "kentik.snmp.PollingStatus"`,
+      `set(metric.name, "sysUpTime") where metric.name == "kentik.snmp.Uptime"`,
+      `set(metric.name, "ifHCInOctets") where metric.name == "kentik.snmp.ifHCInOctets"`,
+      `set(metric.name, "ifHCOutOctets") where metric.name == "kentik.snmp.ifHCOutOctets"`,
+      `convert_gauge_to_sum("delta", true) where metric.name == "ifHCInOctets" or metric.name == "ifHCOutOctets"`,
+    ]
+  }
+
+  metric_statements {
+    context = "datapoint"
+    statements = [
+      `set(datapoint.attributes["collector"], "ktranslate")`,
+      `set(datapoint.attributes["job_snmp"], "integrations/snmp")`,
+      `set(datapoint.attributes["snmp_target"], datapoint.attributes["device_name"]) where datapoint.attributes["device_name"] != nil`,
+      `set(datapoint.attributes["ifName"], datapoint.attributes["if_interface_name"]) where datapoint.attributes["if_interface_name"] != nil`,
+      `set(datapoint.attributes["ifAlias"], datapoint.attributes["if_Alias"]) where datapoint.attributes["if_Alias"] != nil`,
+      `set(datapoint.attributes["ifDescr"], datapoint.attributes["if_Description"]) where datapoint.attributes["if_Description"] != nil`,
+      `set(datapoint.attributes["ifIndex"], datapoint.attributes["if_Index"]) where datapoint.attributes["if_Index"] != nil`,
+      `delete_key(datapoint.attributes, "if_interface_name")`,
+      `delete_key(datapoint.attributes, "if_Alias")`,
+      `delete_key(datapoint.attributes, "if_Description")`,
+      `delete_key(datapoint.attributes, "if_Index")`,
+      `delete_key(datapoint.attributes, "if_AdminStatus")`,
+      `delete_key(datapoint.attributes, "if_OperStatus")`,
+      `delete_key(datapoint.attributes, "if_Speed")`,
+      `delete_key(datapoint.attributes, "if_Type")`,
+      `delete_key(datapoint.attributes, "if_PhysAddress")`,
+      `delete_key(datapoint.attributes, "eventType")`,
+      `delete_key(datapoint.attributes, "instrumentation_name")`,
+      `delete_key(datapoint.attributes, "mib_name")`,
+      `delete_key(datapoint.attributes, "mib_table")`,
+      `delete_key(datapoint.attributes, "objectIdentifier")`,
+      `delete_key(datapoint.attributes, "provider")`,
+      `delete_key(datapoint.attributes, "src_addr")`,
+      `delete_key(datapoint.attributes, "src_as_name")`,
+      `delete_key(datapoint.attributes, "src_geo")`,
+      `delete_key(datapoint.attributes, "tags_container_service")`,
+      `delete_key(datapoint.attributes, "tags_kentik_model")`,
+      `delete_key(datapoint.attributes, "tags_snmp_group")`,
+      `delete_key(datapoint.attributes, "service_name")`,
+      `delete_key(datapoint.attributes, "device_role")`,
+      `delete_key(datapoint.attributes, "site")`,
+      `delete_key(datapoint.attributes, "platform")`,
+      `delete_key(datapoint.attributes, "tenant")`,
+      `delete_key(datapoint.attributes, "PollingHealth")`,
+      `delete_key(datapoint.attributes, "PollingHealthReason")`,
+      `delete_key(datapoint.attributes, "SysContact")`,
+      `delete_key(datapoint.attributes, "SysDescr")`,
+      `delete_key(datapoint.attributes, "SysLocation")`,
+      `delete_key(datapoint.attributes, "SysLogLevel")`,
+      `delete_key(datapoint.attributes, "SysName")`,
+      `delete_key(datapoint.attributes, "SysObjectID")`,
+      `delete_key(datapoint.attributes, "SysPollInterval")`,
+      // Explicit keep-list wins over the delete list above: OTLP keys can be dotted
+      // (mib.name -> mib_name), so a name-by-name delete misses some. device_name is
+      // kept so groupbyattrs can still split resources per device.
+      `keep_keys(datapoint.attributes, ["device_name", "deployment_host", "collector", "job_snmp", "snmp_target", "ifName", "ifAlias", "ifDescr", "ifIndex"])`,
+    ]
+  }
+
+  output {
+    metrics = [otelcol.processor.groupbyattrs.ktrans_per_device.input]
+  }
+}
+
+// One resource per device, so job / instance can match the stock path (OTLP
+// takes them from service.name / service.instance.id, not from datapoint labels).
+otelcol.processor.groupbyattrs "ktrans_per_device" {
+  keys = ["device_name"]
+
+  output {
+    metrics = [otelcol.processor.transform.ktrans_resource.input]
+  }
+}
+
+otelcol.processor.transform "ktrans_resource" {
+  error_mode = "ignore"
+
+  metric_statements {
+    context = "resource"
+    statements = [
+      `set(resource.attributes["service.name"], Concat(["integrations/snmp/", resource.attributes["device_name"]], "")) where resource.attributes["device_name"] != nil`,
+      `set(resource.attributes["service.instance.id"], resource.attributes["device_name"]) where resource.attributes["device_name"] != nil`,
+      // ktranslate resource-level labels that the stock path does not carry.
+      `delete_key(resource.attributes, "instrumentation_name")`,
+      `delete_key(resource.attributes, "mib_name")`,
+      `delete_key(resource.attributes, "mib_table")`,
+      `delete_key(resource.attributes, "tags_container_service")`,
+      `delete_key(resource.attributes, "tags_kentik_model")`,
+      `delete_key(resource.attributes, "tags_snmp_group")`,
+    ]
+  }
+
+  output {
+    metrics = [otelcol.processor.deltatocumulative.ktrans_delta.input]
+  }
+}
+
+otelcol.processor.deltatocumulative "ktrans_delta" {
+  max_stale = "10m"
+
+  output {
+    metrics = [otelcol.processor.transform.ktrans_gauge.input]
+  }
+}
+
+// Stock counters arrive without the _total suffix and as plain series; a
+// monotonic Sum would get "_total" appended on ingest. Values are unchanged.
+otelcol.processor.transform "ktrans_gauge" {
+  error_mode = "ignore"
+
+  metric_statements {
+    context = "metric"
+    statements = [
+      `convert_sum_to_gauge() where metric.name == "ifHCInOctets" or metric.name == "ifHCOutOctets"`,
+    ]
+  }
+
+  output {
     metrics = [otelcol.processor.resourcedetection.default.input]
   }
 }

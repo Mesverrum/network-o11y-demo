@@ -452,16 +452,25 @@ prometheus.relabel "integrations_snmp" {
 
   rule {
     source_labels = ["job"]
-    regex         = "(^.*snmp)\\/(.*)"
+    regex         = "(^.*snmp)\\/(.*?)(?:-hot)?$"
     target_label  = "snmp_target"
     replacement   = "$2"
   }
 
   rule {
     source_labels = ["job"]
-    regex         = "(^.*snmp)\\/(.*)"
+    regex         = "(^.*snmp)\\/(.*?)(?:-hot)?$"
     target_label  = "instance"
     replacement   = "$2"
+  }
+
+  // Strip the discovery tier suffix from the job itself (must run after the
+  // snmp_target / instance rules above, which read the job).
+  rule {
+    source_labels = ["job"]
+    regex         = "(.*)-hot$"
+    target_label  = "job"
+    replacement   = "$1"
   }
 
   rule {
