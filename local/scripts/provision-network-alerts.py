@@ -157,9 +157,10 @@ def build_rule(
     op = defn.get("op", "gt")
     grafana = grafana_url.rstrip("/")
     if defn.get("per_device"):
+        dev_lbl = defn.get("device_label", "snmp_target")
         runbook = (
             f"{grafana}/d/{detail_uid}"
-            "?var-instance={{ $labels.device_name }}"
+            f"?var-instance={{{{ $labels.{dev_lbl} }}}}"
         )
     else:
         runbook = f"{grafana}/d/{dash_uid}"
@@ -196,38 +197,38 @@ def build_rule(
 
 
 def rule_definitions(grafana_url: str = "") -> list[dict[str, Any]]:
-    mem_pct = "kentik_snmp_MemoryUtilization"
+    mem_pct = "snmp_MemoryUtilization"
     iface_err_rate = (
-        "sum by(device_name, if_interface_name) ("
-        "(kentik_snmp_ifInErrors) / 60 + (kentik_snmp_ifOutErrors) / 60)"
+        "sum by(snmp_target, ifName) ("
+        'rate(ifInErrors{collector="ktranslate"}[5m]) + rate(ifOutErrors{collector="ktranslate"}[5m]))'
     )
     specs = [
         {
             "title": "BGP session not established",
-            "expr": 'kentik_snmp_tBgpPeerNgConnState{tBgpPeerNgConnState!="established"}',
+            "expr": 'snmp_tBgpPeerNgConnState{collector="ktranslate",tBgpPeerNgConnState!="established"}',
             "for": "5m",
             "severity": "warning",
-            "summary": "BGP peer {{ $labels.device_name }} group {{ $labels.peer_group }} AS {{ $labels.peer_as }} is {{ $labels.tBgpPeerNgConnState }}",
+            "summary": "BGP peer {{ $labels.snmp_target }} group {{ $labels.peer_group }} AS {{ $labels.peer_as }} is {{ $labels.tBgpPeerNgConnState }}",
             "description": "BGP ConnState is not established for 5 minutes.",
             "labels": {"domain": "routing"},
             "per_device": True,
         },
         {
             "title": "SNMP polling unhealthy",
-            "expr": 'kentik_snmp_PollingHealth{PollingHealth!="GOOD"}',
+            "expr": 'snmp_PollingHealth{collector="ktranslate",PollingHealth!="GOOD"}',
             "for": "10m",
             "severity": "critical",
-            "summary": "SNMP polling unhealthy on {{ $labels.device_name }} ({{ $labels.PollingHealth }})",
+            "summary": "SNMP polling unhealthy on {{ $labels.snmp_target }} ({{ $labels.PollingHealth }})",
             "description": "ktranslate PollingHealth is not GOOD for 10 minutes.",
             "labels": {"domain": "collection"},
             "per_device": True,
         },
         {
             "title": "Interface admin-up oper-down",
-            "expr": 'kentik_snmp_if_OperStatus{if_AdminStatus="up",if_OperStatus="down"}',
+            "expr": 'ifOperStatus{collector="ktranslate",if_AdminStatus="up",if_OperStatus="down"}',
             "for": "5m",
             "severity": "warning",
-            "summary": "Interface {{ $labels.if_interface_name }} on {{ $labels.device_name }} is oper-down",
+            "summary": "Interface {{ $labels.ifName }} on {{ $labels.snmp_target }} is oper-down",
             "description": "Admin-up interface has been oper-down for 5 minutes.",
             "labels": {"domain": "interfaces"},
             "per_device": True,
@@ -237,40 +238,40 @@ def rule_definitions(grafana_url: str = "") -> list[dict[str, Any]]:
             "expr": f"{iface_err_rate} > 5",
             "for": "10m",
             "severity": "warning",
-            "summary": "High errors on {{ $labels.device_name }} {{ $labels.if_interface_name }}",
-            "description": "Combined in+out errors exceed 5/s (ktranslate 60s delta gauge).",
+            "summary": "High errors on {{ $labels.snmp_target }} {{ $labels.ifName }}",
+            "description": "Combined in+out errors exceed 5/s (cumulative counter rate via Alloy deltatocumulative).",
             "labels": {"domain": "interfaces"},
             "per_device": True,
         },
         {
             "title": "High device CPU",
-            "expr": "max by(device_name) (kentik_snmp_CPU) > 85",
+            "expr": 'max by(snmp_target) (snmp_CPU{collector="ktranslate"}) > 85',
             "for": "15m",
             "severity": "warning",
-            "summary": "CPU above 85% on {{ $labels.device_name }}",
+            "summary": "CPU above 85% on {{ $labels.snmp_target }}",
             "description": "Device CPU has been above 85% for 15 minutes.",
             "labels": {"domain": "resources"},
             "per_device": True,
         },
         {
             "title": "High device memory",
-            "expr": f"max by(device_name) ({mem_pct}) > 90",
+            "expr": f'max by(snmp_target) ({mem_pct}{{collector="ktranslate"}}) > 90',
             "for": "15m",
             "severity": "warning",
-            "summary": "Memory above 90% on {{ $labels.device_name }}",
-            "description": "Memory utilization from ktranslate MemoryUtilization (MemoryUsed + MemoryFree).",
+            "summary": "Memory above 90% on {{ $labels.snmp_target }}",
+            "description": "Memory utilization from ktranslate snmp_MemoryUtilization (MemoryUsed + MemoryFree).",
             "labels": {"domain": "resources"},
             "per_device": True,
         },
         {
             "title": "Chassis fan not in service",
             "expr": (
-                'kentik_snmp_tmnxPhysChassisFanOperStatus'
-                '{tmnxPhysChassisFanOperStatus!="deviceStateInService"}'
+                'snmp_tmnxPhysChassisFanOperStatus'
+                '{collector="ktranslate",tmnxPhysChassisFanOperStatus!="deviceStateInService"}'
             ),
             "for": "2m",
             "severity": "critical",
-            "summary": "Fan issue on {{ $labels.device_name }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisFanOperStatus }})",
+            "summary": "Fan issue on {{ $labels.snmp_target }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisFanOperStatus }})",
             "description": "Chassis fan oper status is not in service.",
             "labels": {"domain": "hardware"},
             "per_device": True,
@@ -278,12 +279,12 @@ def rule_definitions(grafana_url: str = "") -> list[dict[str, Any]]:
         {
             "title": "Power supply failed or degraded",
             "expr": (
-                "kentik_snmp_tmnxPhysChassisPMOutputStatus"
-                '{tmnxPhysChassisPMOutputStatus=~"failed|outOfService|degraded"}'
+                "snmp_tmnxPhysChassisPMOutputStatus"
+                '{collector="ktranslate",tmnxPhysChassisPMOutputStatus=~"failed|outOfService|degraded"}'
             ),
             "for": "2m",
             "severity": "critical",
-            "summary": "PSU issue on {{ $labels.device_name }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisPMOutputStatus }})",
+            "summary": "PSU issue on {{ $labels.snmp_target }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisPMOutputStatus }})",
             "description": "Power supply output status is failed, out of service, or degraded.",
             "labels": {"domain": "hardware"},
             "per_device": True,
@@ -291,22 +292,22 @@ def rule_definitions(grafana_url: str = "") -> list[dict[str, Any]]:
         {
             "title": "Hardware FRU not in service",
             "expr": (
-                "kentik_snmp_tmnxHwOperState"
-                '{tmnxHwOperState=~"failed|outOfService|diagnosing|resetPending"}'
+                "snmp_tmnxHwOperState"
+                '{collector="ktranslate",tmnxHwOperState=~"failed|outOfService|diagnosing|resetPending"}'
             ),
             "for": "5m",
             "severity": "critical",
-            "summary": "FRU {{ $labels.hw_name }} on {{ $labels.device_name }} is {{ $labels.tmnxHwOperState }}",
+            "summary": "FRU {{ $labels.hw_name }} on {{ $labels.snmp_target }} is {{ $labels.tmnxHwOperState }}",
             "description": "Chassis hardware component is not in service.",
             "labels": {"domain": "hardware"},
             "per_device": True,
         },
         {
             "title": "High chassis temperature",
-            "expr": "max by(device_name) (kentik_snmp_tmnxHwTemperature) > 75",
+            "expr": 'max by(snmp_target) (snmp_tmnxHwTemperature{collector="ktranslate"}) > 75',
             "for": "10m",
             "severity": "warning",
-            "summary": "High temperature on {{ $labels.device_name }}",
+            "summary": "High temperature on {{ $labels.snmp_target }}",
             "description": "Max chassis/sensor temperature exceeds 75°C for 10 minutes.",
             "labels": {"domain": "hardware"},
             "per_device": True,

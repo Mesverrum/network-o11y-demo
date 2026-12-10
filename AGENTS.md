@@ -202,20 +202,31 @@ Expect **11** running containers (5 fabric + 6 collectors) when healthy. With op
 
 **Container exit 143:** SIGTERM, not OOM (`OOMKilled=false`). Common causes: `clab deploy --reconfigure`, `make down`, Docker Desktop Resource Saver, staggered collector restarts. `journalctl -u docker` may show `hasBeenManuallyStopped=true`. Do not treat as memory pressure.
 
-### Metric names & PromQL (ktranslate OTLP path)
+### Metric names & PromQL (ktranslate OTLP path — aligned in Alloy)
 
-ktranslate exports **per-metric OTLP names** (dots → underscores in Prometheus). There is **no** `kentik_snmp_DeviceMetrics` series on this path.
+`local/alloy/config.alloy` (and upstream `KtransToGrafana/config.alloy.sample`) align ktranslate SNMP metrics **in place** to the Grafana Cloud `snmp_exporter` contract (`collector="ktranslate"`):
+
+- **Standard MIBs (unprefixed):** `up` (`PollingStatus`), `sysUpTime` (`Uptime`), `ifOperStatus`, `ifAdminStatus`, `ifHCInOctets`, `ifHCOutOctets`, `ifHC*Pkts`, `ifInErrors`, `ifOutErrors`, `ifInDiscards`, `ifOutDiscards`.
+- **Vendor / computed SNMP (`snmp_*`):** `snmp_CPU`, `snmp_MemoryUtilization`, `snmp_PollingHealth`, `snmp_tBgpPeerNgConnState`, `snmp_tmnxHwOperState`, etc.
+- **Standard labels:** `job="integrations/snmp/<device>"`, `job_snmp="integrations/snmp"`, `instance="<device>"`, `snmp_target="<device>"`, `snmp_group="<group>"`, `ifName`, `ifAlias`, `ifDescr`, `ifIndex`.
+- **Counters:** converted from per-poll deltas via `convert_gauge_to_sum("delta", true)` → `deltatocumulative` → `convert_sum_to_gauge()`, so `rate(...)` works without `_total`.
 
 | Check | PromQL |
 |-------|--------|
-| SNMP devices up | `count by (device_name) (kentik_snmp_CPU)` → spine1, leaf1, leaf2 |
-| SNMP volume | `count({__name__=~"kentik_snmp.*"})` (expect hundreds of series) |
-| Poll health | `kentik_snmp_PollingHealth` |
-| Interface bps | `(kentik_snmp_ifHCInOctets{device_name="$device"}) * 8 / 60` — **not** `rate(...)` |
+| SNMP devices up | `count by (snmp_target) (up{job_snmp="integrations/snmp",collector="ktranslate"})` → spine1, leaf1, leaf2, leaf-br1, leaf-br2 |
+| CPU / vendor metrics | `count by (snmp_target, snmp_group) (snmp_CPU{collector="ktranslate"})` |
+| Interface bps | `rate(ifHCInOctets{snmp_target="$device",collector="ktranslate"}[$__rate_interval]) * 8` |
 | Flow conversations | `count(network_io_by_flow_bytes)` |
-| Flow throughput (bps) | `sum(network_io_by_flow_bytes) * 8 / 60` |
+| Flow throughput (bps) | `sum(network_io_by_flow_bytes) * 8 / 60` (flow rollups are still 60s delta gauges — do **not** `rate()`) |
 
-**Dashboard trap:** Commvault / AWS **01. Network Device Details** and similar boards query `kentik_snmp_DeviceMetrics` and `rate(kentik_snmp_ifHC*Octets[…])`. Those panels stay empty until retargeted (see [Grafana dashboard updates](#grafana-dashboard-updates--preserve-tabslayout-v2-manifest-path)).
+**Alloy OTTL / OTLP relabeling gotchas (do not re-hit these):**
+
+1. **Dotted OTLP names vs underscored Prometheus names:** ktranslate emits `kentik.snmp.*` (dots) over OTLP gRPC; Prometheus converts `.` → `_` after export. OTTL rules matching `kentik_snmp_.*` match **zero** metrics. Match `^kentik[.]snmp[.].*` (or `^kentik[._]snmp[._].*`). Same for dotted attribute keys (`tags.snmp_group`, `mib.name`, `mib.table`).
+2. **`job` and `instance` are resource attributes, not datapoint attributes:** OTLP maps `service.name` → `job` and `service.instance.id` → `instance`. Because one ktranslate poller sends many devices under one resource, split per device with `otelcol.processor.groupbyattrs` (`keys = ["device_name"]`) *before* setting `resource.attributes["service.name"]`, and never delete `device_name` before `groupbyattrs`.
+3. **Keep non-SNMP off `groupbyattrs`:** split `preprocessing` output with mutually exclusive filters (`non_ktrans_snmp` vs `ktrans_snmp_only`) so flow, CHF, gNMI, and topology bypass `groupbyattrs` + `deltatocumulative`.
+4. **No `_total` on counters:** monotonic OTLP sums get `_total` appended on ingest (`ifHCInOctets_total`). Run `convert_sum_to_gauge()` *after* `deltatocumulative` to keep stock names (`ifHCInOctets`). Compare `collector="ktranslate"` vs `collector="snmp_exporter"` with `rate()`, never raw values (`deltatocumulative` resets to 0 on Alloy restart).
+5. **`--stability.level=experimental` required:** `otelcol.processor.deltatocumulative` fails startup and `alloy validate` without it.
+6. **No blanket `keep_keys` across mixed SNMP tables:** strips BGP (`peer_as`, `peer_group`, `Index`) and hardware (`hw_name`, `hw_class`, `Index`) labels and causes series collisions. Use targeted `delete_key` instead. Full guide: `KtransToGrafana/docs/alloy-relabeling-gotchas.md`.
 
 **Grafana Cloud MCP:** `query_prometheus` needs `endTime` (e.g. `"now"`). MCP may authenticate to a **different** stack than the lab — confirm against `GRAFANA_URL` / `GC_OTLP_*` in `local/.env`, or use `snmp-check` / `finish-flows.sh` (they query via `.env`).
 
