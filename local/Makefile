@@ -711,9 +711,6 @@ synthetic-split-creds: ## Split combined sm-access.token → sm-probe-laptop.env
 synthetic-agent-colocated: ## Deploy SM private-probe agent on colocated EC2 k3s
 	python3 $(ROOT)scripts/synthetic-monitoring-deploy-colocated.py
 
-synthetic-agent-laptop: ## Run SM private-probe agent in Docker (WSL); needs state/sm-probe-laptop.token
-	bash $(ROOT)scripts/synthetic-monitoring-laptop-agent.sh
-
 synthetic-checks-up: ## Create SM checks from local/synthetic-monitoring/checks/ (needs state/sm-access.token)
 	python3 $(ROOT)scripts/synthetic-monitoring-checks-up.py
 
