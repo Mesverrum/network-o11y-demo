@@ -492,13 +492,27 @@ def k8s_dnsmasq_conf(text: str) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def flow_dns_upstream(raw: str) -> str:
+    """dnsmasq needs a literal IP in server=. The Makefile seeds server=host.docker.internal
+    on a fresh checkout, which crash-loops the flow-dns pod until the first discovery runs
+    refresh-flow-dns.sh. Swap a hostname for FLOW_DNS_UPSTREAM when that is an IP, else park it."""
+    ip_re = r"\d{1,3}(?:\.\d{1,3}){3}"
+    m = re.search(r"^server=(\S+)", raw, re.M)
+    if m and not re.fullmatch(ip_re, m.group(1)):
+        up = os.environ.get("FLOW_DNS_UPSTREAM", "").strip()
+        if re.fullmatch(ip_re, up):
+            return f"server={up}\n"
+        return "# pending refresh-flow-dns\n"
+    return raw
+
+
 def flow_dns_manifest(host: str) -> str:
     dnsmasq = LOCAL / "dnsmasq"
     files = {
         "dnsmasq.conf": k8s_dnsmasq_conf(read_text(dnsmasq / "dnsmasq.conf")),
         # Written by refresh-flow-dns.sh from state/; absent on a fresh checkout.
         "hosts.generated.conf": read_optional(dnsmasq / "hosts.generated.conf", "# pending refresh-flow-dns\n"),
-        "upstream.conf": read_optional(dnsmasq / "upstream.conf", "# pending refresh-flow-dns\n"),
+        "upstream.conf": flow_dns_upstream(read_optional(dnsmasq / "upstream.conf", "# pending refresh-flow-dns\n")),
         "extra-hosts.conf": read_text(dnsmasq / "extra-hosts.conf"),
     }
     cm_data = ""

@@ -33,6 +33,10 @@ bash scripts/colocated-host-deps.sh
 log "ensuring ktranslate and Alloy images in Docker + k3s containerd"
 bash scripts/ensure-lab-images.sh
 
+# stage-fabric-profile.sh copies the colocated configs over the tracked configs/fabric/. A git
+# sync of the deploy checkout reverts that copy, so restage (idempotent) before the sanity check.
+LAB_FABRIC_PROFILE="${LAB_FABRIC_PROFILE:-colocated}" bash scripts/stage-fabric-profile.sh
+
 log "waiting for fabric sanity (systemd should have finished fabric unit)"
 bash scripts/colocated-fabric-sanity.sh
 

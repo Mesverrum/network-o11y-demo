@@ -110,7 +110,10 @@ FLEET_INSTANCE_ID="${FLEET_INSTANCE_ID:-1544961}"
 FM_TOKEN_PARAM="${FM_TOKEN_PARAM:-/network-o11y-demo/ktrans-sidecar/fm-token}"
 COLLECTOR_ID="${SIDECAR_COLLECTOR_ID:-${COLLECTOR_ID:-ktrans-sidecar-colo}}"
 COLLECTOR_NAME="${SIDECAR_COLLECTOR_NAME:-${COLLECTOR_NAME:-colocated-k3s}}"
-COLLECTOR_ATTRIBUTES="${SIDECAR_ATTRIBUTES:-${COLLECTOR_ATTRIBUTES:-{\"site\":\"colocated\",\"role\":\"ktrans-sidecar\"}}}"
+# Default JSON lives in its own variable: "${X:-{...}}" closes the expansion at the first brace
+# and appends the last one to any value that is already set.
+_default_attrs='{"site":"colocated","role":"ktrans-sidecar"}'
+COLLECTOR_ATTRIBUTES="${SIDECAR_ATTRIBUTES:-${COLLECTOR_ATTRIBUTES:-${_default_attrs}}}"
 POLL_SECONDS="${POLL_SECONDS:-30}"
 
 tmp_env="$(mktemp /etc/ktrans-sidecar/.sidecar.XXXXXX)"
