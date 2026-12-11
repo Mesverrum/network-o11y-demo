@@ -1,0 +1,32 @@
+---
+description: Dashboard audits must execute SQL expression panels and check variable scope and empty-side handling
+alwaysApply: true
+---
+
+# Dashboard checks: run the SQL expressions, test the empty cases (Marc, 2026-12-11)
+
+When asked to check, audit, or verify dashboards, running each panel's PromQL/LogQL is not enough. On 2026-12-11 an audit reported 0 errors across 891 queries while at least nine SQL-expression panels were broken, because it skipped `__expr__` queries and replaced every `$var` with `.*`. Marc then found them one at a time.
+
+## Every dashboard check includes
+
+1. **Execute every SQL expression chain.** For each panel with a query where `group == "__expr__"` and `type == "sql"`, POST all its queries (A, B, ... plus the expression) to `/api/ds/query` and read the expression's result. Report `error`, the column list, and the row count. An error is a failure; zero rows is a finding that needs a stated reason (no data on this stack, or a bug).
+   - Body: `{"from":"now-1h","to":"now","queries":[...]}`. Prometheus queries get `datasource {"type":"prometheus","uid":"<ds uid>"}`, `format:"table"`, `instant:true`, `range:false`, `hide:true`. The expression gets `datasource {"type":"__expr__","uid":"__expr__"}` and its own `type`/`expression`.
+   - Substitute variables with realistic values (a real device for `$instance`, `.*` for filters, a real range for `$__range`), not blanket `.*`.
+   - Write the bodies to a file and pass them with `$file:` through `grafana_api_request`; do not inline them.
+2. **Check variable scope, including per-tab variables.** Variables can live on a tab (`TabsLayoutTab.spec.variables`), not only in `spec.variables`. Walk both. Every `$name` referenced in a panel must be defined at dashboard or enclosing-tab level, and its own query must not reference an undefined variable.
+3. **Compare the SQL's column names to the labels the series really have.** The usual failure is a rename (`if_interface_name` to `ifName`, `if_Alias` to `ifAlias`, `tags_snmp_group` to `snmp_group`, `snmp_target` vs `device_name`). `sum by (...)` and `max by (...)` only emit labels that exist on the series, so a label that is absent on the live data means a missing SQL column.
+4. **Watch for stale series.** A long `last_over_time` window or `topk(1)`/`bottomk(1)` will pick up old series from earlier lab incarnations (pre-rebuild host, pre-pin management IPs) with wrong labels and uptime. Prefer a short window so only series scraped now are in scope, and sanity-check the result against a plain instant query.
+5. **The same panel can exist twice** (for example Interface Summary on the Overview and Interfaces tabs). Search by title and fix all copies.
+
+## SQL expressions must survive either side being empty
+
+Every expression has to run without an error when any one input query returns nothing, and produce an empty table (not a 500). Check this explicitly; do not assume it.
+
+- **Guarantee the columns exist.** Each Prometheus input that feeds SQL ends with `or label_replace(... vector(0) ...)` that creates a placeholder row carrying every label the SQL references (the `__no_data__` / `__no_match__` pattern already used in 04 panel-313), and the SQL filters the placeholder out. Do not reference a label that may be absent without a placeholder or `COALESCE` over a column that is guaranteed.
+- **Join from the always-populated side.** Use `LEFT JOIN` from the driving table. A plain `JOIN` across two inputs returns nothing when one side is empty, and silently drops rows when only one side has an entry (for example 01 Health Summary showed 4 of 6 containers). Make the driving side the full list and null-tolerate the rest (`COALESCE`).
+- **Test the empty cases.** Run the chain once as normal, then once with each input emptied (point it at a nonexistent device or label value) and confirm there is no error. Record any expression that only works when all inputs have data.
+- **Do not hard-code absent optional data.** If a field is not exported on this stack (interface IPs, build version, poll interval), drop the column or show an explicit "not collected", and say so in the panel description.
+
+## Reporting
+
+State per dashboard: expression panels run, errors found, panels that return zero rows and why, empty-side tests done. Fix, push, then re-run the same chain against the live manifest and show the result. Keep the checking script's request bodies reproducible (a script that pulls the live manifest and builds the bodies), so the next audit repeats it.

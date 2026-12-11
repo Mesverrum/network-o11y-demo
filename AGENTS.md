@@ -406,6 +406,7 @@ Reports: `local/.dash-payloads/bps-v2-patch-report-<context>.json`. Shared query
 4. Legends readable on multi-series panels; no accidental blank `legendFormat` overwrites.
 5. Panel heights: no half-page empty markdown; charts not cramped below ~8 grid units.
 6. For BPS panels: no remaining `rate(kentik_snmp_ifHCInOctets` / `ifHCOutOctets` in the manifest.
+7. **SQL expression panels:** run every `__expr__` chain through `/api/ds/query` (not just the PromQL), check variable scope including per-tab variables, and confirm each expression returns an empty table, not an error, when any one input is empty. Full checklist: [`.cursor/rules/dashboard-audit-sql-expressions.mdc`](.cursor/rules/dashboard-audit-sql-expressions.mdc).
 
 **If tabs were already flattened:** restore a pre-patch dashboard **version** in Grafana UI (Dashboard settings → Versions), then re-apply patches with the v2 path above.
 

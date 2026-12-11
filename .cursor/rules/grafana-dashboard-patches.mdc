@@ -64,6 +64,10 @@ These are fixes the operator applies via Grafana Assistant / UI. **Do not overwr
 
 ---
 
+## Checking or auditing dashboards
+
+Executing each panel's PromQL is not enough. Also run every SQL-expression chain, check per-tab variables, and test empty-input handling: see `dashboard-audit-sql-expressions.mdc`.
+
 ## References
 
 - **Design patterns (new panels/tabs):** ktranslate `docs/grafana-network-dashboard-design-patterns.md`; Alloy `docs/grafana-alloy-network-dashboard-design-patterns.md`
