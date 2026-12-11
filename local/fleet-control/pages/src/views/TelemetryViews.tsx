@@ -1,13 +1,12 @@
 import type { CSSProperties } from 'react';
 import { GrafanaPanel, grafana, useQuery } from '@grafana/pages';
-import { seriesCountFromFrames, type SiteSpec } from '../fleetModel';
+import { filterFramesByLabel, labelValuesFromFrames, seriesCountFromFrames } from '../fleetModel';
 import type { NavTab } from './OverviewView';
 
 type Props = {
   mode: 'devices' | 'flows' | 'health';
-  sites: SiteSpec[];
-  siteFilter: string;
-  onSiteFilter: (site: string) => void;
+  groupFilter: string;
+  onGroupFilter: (group: string) => void;
   onNavigate: (tab: NavTab, extra?: { site?: string }) => void;
 };
 
@@ -84,7 +83,12 @@ function TelemetrySlot({
   );
 }
 
-export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNavigate }: Props) {
+/** Same query result with only the series whose snmp_group matches. Empty group means all series. */
+function withGroup(data: QueryLike, group: string): QueryLike {
+  return { ...data, frames: filterFramesByLabel(data.frames, 'snmp_group', group) };
+}
+
+export function TelemetryViews({ mode, groupFilter, onGroupFilter, onNavigate }: Props) {
   const snmpDevices = useQuery('snmp_devices');
   const snmpCpu = useQuery('snmp_cpu');
   const snmpMem = useQuery('snmp_mem');
@@ -92,6 +96,10 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
   const flowBps = useQuery('flow_bps');
   const chfHealth = useQuery('chf_health');
   const netEvents = useQuery('net_events');
+
+  // snmp_group comes from the ktranslate group name, not from a geographic site.
+  const groups = labelValuesFromFrames([...snmpCpu.frames, ...snmpMem.frames], 'snmp_group');
+  const activeGroup = groups.includes(groupFilter) ? groupFilter : '';
 
   const deviceCount = seriesCountFromFrames(snmpDevices.frames);
 
@@ -108,10 +116,10 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <label style={{ fontSize: 12, color: 'var(--style-muted)' }}>
-              Site filter:{' '}
+              Group filter (CPU and memory):{' '}
               <select
-                value={siteFilter}
-                onChange={(e) => onSiteFilter(e.target.value)}
+                value={activeGroup}
+                onChange={(e) => onGroupFilter(e.target.value)}
                 style={{
                   padding: '5px 8px',
                   borderRadius: 4,
@@ -120,10 +128,10 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
                   color: 'var(--style-ink)',
                 }}
               >
-                <option value="">All sites</option>
-                {sites.map((s) => (
-                  <option key={s.name} value={s.name}>
-                    {s.name} ({s.cidrs.join(', ')})
+                <option value="">All groups</option>
+                {groups.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
                   </option>
                 ))}
               </select>
@@ -173,7 +181,7 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           <TelemetrySlot
             source="snmp_cpu"
-            data={snmpCpu}
+            data={withGroup(snmpCpu, activeGroup)}
             pluginId="timeseries"
             title="Device CPU Utilization (%)"
             height={240}
@@ -182,7 +190,7 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
           />
           <TelemetrySlot
             source="snmp_mem"
-            data={snmpMem}
+            data={withGroup(snmpMem, activeGroup)}
             pluginId="timeseries"
             title="Device Memory Utilization (%)"
             height={240}

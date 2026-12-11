@@ -23,6 +23,7 @@ export function App() {
     values: VALID_TABS,
   });
   const [selectedSite, setSelectedSite] = useUrlState('site', '');
+  const [selectedGroup, setSelectedGroup] = useUrlState('group', '');
   const [selectedCollector, setSelectedCollector] = useUrlState('collector', '');
   const { refresh } = useTimeRange();
 
@@ -237,9 +238,8 @@ export function App() {
             <div hidden={tab !== 'devices'}>
               <TelemetryViews
                 mode="devices"
-                sites={sites}
-                siteFilter={selectedSite === '__new__' ? '' : selectedSite}
-                onSiteFilter={setSelectedSite}
+                groupFilter={selectedGroup}
+                onGroupFilter={setSelectedGroup}
                 onNavigate={navigate}
               />
             </div>
@@ -249,9 +249,8 @@ export function App() {
             <div hidden={tab !== 'flows'}>
               <TelemetryViews
                 mode="flows"
-                sites={sites}
-                siteFilter={selectedSite === '__new__' ? '' : selectedSite}
-                onSiteFilter={setSelectedSite}
+                groupFilter={selectedGroup}
+                onGroupFilter={setSelectedGroup}
                 onNavigate={navigate}
               />
             </div>
@@ -261,9 +260,8 @@ export function App() {
             <div hidden={tab !== 'health'}>
               <TelemetryViews
                 mode="health"
-                sites={sites}
-                siteFilter={selectedSite === '__new__' ? '' : selectedSite}
-                onSiteFilter={setSelectedSite}
+                groupFilter={selectedGroup}
+                onGroupFilter={setSelectedGroup}
                 onNavigate={navigate}
               />
             </div>

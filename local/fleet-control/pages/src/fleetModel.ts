@@ -102,7 +102,7 @@ export type PipelineSummary = {
   kind: 'site' | 'listener' | 'engine' | 'system';
 };
 
-type FrameLike = { fields: Array<{ name: string; values: unknown[] }> };
+type FrameLike = { fields: Array<{ name: string; values: unknown[]; labels?: Record<string, string> }> };
 
 export function normalizeImage(image: string): string {
   const trimmed = image.trim().replace(/^staged:/, '');
@@ -128,6 +128,24 @@ export function rowsFromFrames(frames: FrameLike[]): Array<Record<string, unknow
 export function seriesCountFromFrames(frames: FrameLike[]): number {
   if (frames.length > 1) return frames.length;
   return frames[0]?.fields[0]?.values.length ?? 0;
+}
+
+/** Distinct values of one series label across all frames, sorted. Used to build filter options. */
+export function labelValuesFromFrames(frames: FrameLike[], label: string): string[] {
+  const seen = new Set<string>();
+  for (const frame of frames) {
+    for (const field of frame.fields) {
+      const value = field.labels?.[label];
+      if (value) seen.add(value);
+    }
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b));
+}
+
+/** Keeps the frames that carry a series with this label value. An empty value keeps every frame. */
+export function filterFramesByLabel<F extends FrameLike>(frames: F[], label: string, value: string): F[] {
+  if (!value) return frames;
+  return frames.filter((frame) => frame.fields.some((field) => field.labels?.[label] === value));
 }
 
 function safeJson<T>(raw: unknown, fallback: T): T {
