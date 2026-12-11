@@ -2,6 +2,9 @@
 # Build context must be a ktranslate checkout (e.g. Mesverrum/ktranslate fix/otel-chf-flow-only).
 
 FROM golang:1.25-alpine AS build
+# The ktranslate branch's go.mod moves ahead of this base image (it asked for go >= 1.27.2 while
+# the image shipped 1.25). Let go fetch the toolchain the module requires instead of failing.
+ENV GOTOOLCHAIN=auto
 RUN apk add --no-cache libpcap-dev gcc musl-dev bash
 WORKDIR /src
 COPY . .
