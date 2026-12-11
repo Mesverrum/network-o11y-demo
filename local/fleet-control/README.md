@@ -110,10 +110,9 @@ matches exactly. Caveat: credential keys are copied from the live files, so
 they always match. The meaningful checks are the Fleet-owned keys and the key set.
 
 Host findings that block an apply:
-- The host checkout is at `2103df2`, 17 commits behind `origin/main`. It has
-  274 modified tracked files (not yet classified). A `git pull` or reset would
-  overwrite that work, so the fleet-control code must reach the host in a
-  separate folder, not through git.
+- Resolved 2026-12-10: the host checkout (`2103df2`, 274 modified tracked files)
+  was backed up to `/root/fleet-render/opt-backup/` and reset to origin. The
+  host is now deploy-only; see "Host checkout" below.
 - `local/listeners.json` is absent on the host, so the generator uses its
   built-in defaults. The Fleet listeners match those defaults.
 - `ktranslate-snmp-test-hq` is still running as the manual test Deployment, next
@@ -160,11 +159,27 @@ Nothing was applied, and the `/opt` checkout was not written.
   `apply -k` does not prune them, so they stay. `ktranslate-snmp-test-hq` polls
   the same `srl-hq` devices, so the data is duplicated until it is removed.
 - The `k3s` apply path runs `deploy-ktranslate-golden.sh`, which sources the host's
-  `.env` and runs the generator in the repo's working tree. The host working tree
-  is modified, so the output could differ again from this origin check.
+  `.env` and runs the generator in the repo's working tree. Since the reset the
+  working tree is origin, so this check now holds for `/opt` itself.
+
+### Host checkout (deploy-only since 2026-12-10)
+
+`/opt/network-o11y-demo` is a clean checkout of a pushed ref. Nothing writes repo
+files into it over SSM any more. To deploy a change: push a branch, then
+`python3 local/scripts/ssm-sync-colocated-git.py --ref <branch> --diff` (fetch,
+`reset --hard`, `git clean` that keeps ignored runtime, `kubectl diff -k`). Use
+`--deploy` to apply, or `--run '<cmd>'` for anything else. Merge to `main` once it
+works and sync again without `--ref`. `apply-k3s.sh` refuses a tree with modified
+tracked files (`ALLOW_DIRTY=1` overrides).
+
+First sync, to branch `colocated-git-sync`: `kubectl diff -k` showed 0 resources
+differing, and no tracked file changed after generation. The only pod that
+restarted was flow-dns, because `refresh-flow-dns.sh` regenerated the
+now-untracked `dnsmasq/hosts.generated.conf` (7 records). `/root/fleet-clean` is
+no longer needed.
 
 Still to do:
 - Pages UX for listeners, the port registry and advanced options.
 - Apply per group on the host, in order branch2, branch1, hq, with a maintenance
-  freeze around workshops. Blocked on the dirty checkout decision above.
+  freeze around workshops.
 - Done: the manual `ktranslate-snmp-test-hq` Deployment was removed (see above).
