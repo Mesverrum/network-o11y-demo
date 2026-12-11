@@ -699,11 +699,11 @@ colocated-lab-up: ## EC2 ContainerLab fabric + k3s ktranslate-golden (reads GC_O
 colocated-lab-down: ## Destroy colocated network lab
 	bash $(ROOT)scripts/colocated-lab-down.sh
 
-.PHONY: hybrid-probe-teardown synthetic-up synthetic-split-creds synthetic-checks-up synthetic-agent-colocated synthetic-agent-laptop synthetic-dash-import
+.PHONY: hybrid-probe-teardown synthetic-up synthetic-split-creds synthetic-checks-up synthetic-agent-colocated synthetic-dash-import
 hybrid-probe-teardown: ## Stop/remove custom script-based hybrid-probe agents
 	bash $(ROOT)scripts/hybrid-probe-teardown.sh
 
-synthetic-up: synthetic-agent-colocated synthetic-agent-laptop synthetic-checks-up ## SM private probes + checks (Grafana Cloud Synthetics)
+synthetic-up: synthetic-agent-colocated synthetic-checks-up ## SM private probes + checks (Grafana Cloud Synthetics)
 
 synthetic-split-creds: ## Split combined sm-access.token → sm-probe-laptop.env + sm-probe-colocated.env
 	python3 $(ROOT)scripts/sm-split-probe-creds.py
