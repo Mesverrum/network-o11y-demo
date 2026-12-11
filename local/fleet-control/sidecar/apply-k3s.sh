@@ -154,8 +154,11 @@ if (( ${#SCAN[@]} > 0 )) || [[ "${LISTENER_CHANGED:-0}" == "1" ]] || [[ -n "${CH
     bash "${LOCAL}/scripts/softflowd.sh"
 
     if [[ "${LAB_AUTO_TRAFFIC:-1}" == "1" ]]; then
-      c1_iperf="$(docker exec client1 sh -c 'pgrep -c iperf3 2>/dev/null || echo 0' 2>/dev/null || echo 0)"
-      c2_wl="$(docker exec client2 sh -c 'pgrep -cf lab-traffic-workloads 2>/dev/null || echo 0' 2>/dev/null || echo 0)"
+      # Print a clean 1 or 0. `pgrep -c ... || echo 0` printed "0" twice when nothing matched, and
+      # pgrep -f matched the sh -c command line that carries its own pattern, so traffic never
+      # started on a fresh host. [l] stops the self-match.
+      c1_iperf="$(docker exec client1 sh -c 'pgrep iperf3 >/dev/null 2>&1 && echo 1 || echo 0' 2>/dev/null || echo 0)"
+      c2_wl="$(docker exec client2 sh -c 'pgrep -f "[l]ab-traffic-workloads" >/dev/null 2>&1 && echo 1 || echo 0' 2>/dev/null || echo 0)"
       if [[ "${c1_iperf:-0}" == "0" || "${c2_wl:-0}" == "0" ]]; then
         bash "${LOCAL}/scripts/traffic.sh" start || true
       fi
