@@ -54,6 +54,7 @@ local/alloy/sysobjectid-index.yaml
 local/alloy/snmp-stock.yml
 local/alloy/snmp-targets-*.yml
 local/topology-exporter/topology-exporter-linux-amd64
+local/fixtures/alloy-snmp/mibs/
 local/netbox-oss/netbox-docker/
 local/orb/out/
 local/orb/agent.generated.yaml
