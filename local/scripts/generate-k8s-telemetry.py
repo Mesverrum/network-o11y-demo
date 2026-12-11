@@ -22,7 +22,9 @@ LOCAL = ROOT / "local"
 OUT = ROOT / "k8s" / "ktranslate-golden"
 TEMPLATES = LOCAL / "templates" / "k8s"
 NAMESPACE = "network-lab"
-KTRANSLATE_IMAGE = "quay.io/kentik/ktranslate:latest"
+DEFAULT_KTRANSLATE_IMAGE = "quay.io/kentik/ktranslate:latest"
+# Set from KTRANSLATE_IMAGE in local/.env inside main(). Unset means upstream latest.
+KTRANSLATE_IMAGE = DEFAULT_KTRANSLATE_IMAGE
 STATE_HOST_PATH = "/opt/network-o11y-demo/local/state"
 # hostNetwork pods cannot share host ports — avoid RollingUpdate (stuck Pending duplicates).
 HOST_NETWORK_STRATEGY = """  strategy:
@@ -561,6 +563,9 @@ def main() -> int:
     args = parser.parse_args()
 
     load_local_env()
+    global KTRANSLATE_IMAGE
+    KTRANSLATE_IMAGE = os.environ.get("KTRANSLATE_IMAGE", "").strip() or DEFAULT_KTRANSLATE_IMAGE
+    print(f"ktranslate image: {KTRANSLATE_IMAGE}")
     run_generate_groups()
     host = load_ktrans_host()
     groups = load_poller_configs()
