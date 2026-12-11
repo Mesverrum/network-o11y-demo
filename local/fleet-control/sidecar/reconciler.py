@@ -1,16 +1,29 @@
 #!/usr/bin/env python3
-"""ktrans-sidecar v0.2.0: Fleet Management lifecycle reconciler for KtransToGrafana.
+"""ktrans-sidecar v0.3.0: Fleet Management reconciler for KtransToGrafana.
 
-Capabilities:
-- Per-site desired state: merges all /* sidecar_state ... */ blocks delivered by Fleet
-  (supports one Fleet pipeline per site, e.g. ktrans_site_<name>).
-- Engine & version policy: parses /* sidecar_engine ... */ blocks (default + canary ring
-  override), enforces an image repository allowlist before writing KTRANSLATE_IMAGE /
-  ALLOY_IMAGE, honors maintenance_mode, and tracks reload_nonce / rescan_nonce.
-- Local-only credentials: SNMP v2c/v3 secrets stay on disk in LOCAL_SECRETS_DIR/<site>.env
-  (or AWS Secrets Manager ARN pointer via aws_secret_name). Never sent to Fleet.
-- Telemetry back to Fleet: reports sidecar_status, sites_status, active/desired image,
-  and digests via RegisterCollector localAttributes so Grafana Pages sees live state.
+Reads desired state from Fleet pipelines and renders the lab's own files. It never
+talks to ktranslate directly.
+
+Desired state (all comment-only River blocks, one or more per pipeline):
+- /* sidecar_state ... */    sites: SNMP groups (cidrs, ports, poll/discovery knobs)
+- /* sidecar_listener ... */ non-SNMP ktranslate listeners (netflow, sflow, syslog)
+- /* sidecar_engine ... */   image versions, maintenance freeze, reload nonce
+
+Rendered output (lab contract, consumed by local/scripts/*):
+- GROUPS_DIR/<site>.env       -> local/groups/<site>.env (generate-groups.sh input)
+- LISTENERS_JSON              -> local/listeners.json (generate-k8s-telemetry.py input)
+
+Safety rules:
+- Fail closed on ports: if the port registry (site metalisten/trap + listener
+  metalisten/listen, plus reserved lab ports) has any conflict, nothing is written
+  and nothing is applied until Fleet fixes it.
+- A site that is invalid keeps its last rendered file. Files are only pruned for
+  sites that are gone from Fleet.
+- Apply runs only when every site rendered, no port conflict, and not in
+  maintenance. The first cycle after a restart compares against the live files
+  instead of re-applying everything.
+- Credentials never come from Fleet. SNMP secrets are read from
+  LOCAL_SECRETS_DIR/<site>.env and merged into the rendered group file.
 """
 
 import base64
@@ -20,6 +33,7 @@ import ipaddress
 import json
 import os
 import re
+import shlex
 import subprocess
 import time
 import urllib.error
@@ -27,7 +41,7 @@ import urllib.request
 
 import yaml
 
-SIDECAR_VERSION = "0.2.0"
+SIDECAR_VERSION = "0.3.0"
 FLEET_BASE = os.environ["FLEET_BASE"].rstrip("/")
 INSTANCE_ID = os.environ["FLEET_INSTANCE_ID"]
 TOKEN = os.environ["FM_TOKEN"]
@@ -37,9 +51,21 @@ BASE_ATTRS = json.loads(os.environ.get("COLLECTOR_ATTRIBUTES", "{}"))
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "30"))
 STATE_DIR = os.environ.get("STATE_DIR", "/state")
 SECRETS_DIR = os.environ.get("LOCAL_SECRETS_DIR", "/local-secrets")
+# Where the lab reads its files. On the colocated host point these at the repo
+# (local/groups, local/listeners.json). Default keeps everything under STATE_DIR.
+GROUPS_DIR = os.environ.get("GROUPS_DIR") or os.path.join(STATE_DIR, "groups")
+LISTENERS_JSON = os.environ.get("LISTENERS_JSON") or os.path.join(STATE_DIR, "listeners.json")
+# Read-only comparison targets for the render-only diff (empty = skip drift check).
+LIVE_GROUPS_DIR = os.environ.get("LIVE_GROUPS_DIR", "")
+LIVE_LISTENERS_JSON = os.environ.get("LIVE_LISTENERS_JSON", "")
+# render = write files, never apply. k3s = run K3S_APPLY_SCRIPT. compose = legacy APPLY_COMMAND.
+APPLY_BACKEND = os.environ.get("APPLY_BACKEND", "render")
+K3S_APPLY_SCRIPT = os.environ.get("K3S_APPLY_SCRIPT", "")
 APPLY_COMMAND = os.environ.get("APPLY_COMMAND", "")
 UPGRADE_COMMAND = os.environ.get("UPGRADE_COMMAND", "")
 RELOAD_COMMAND = os.environ.get("RELOAD_COMMAND", "")
+ACTIVE_KTRANSLATE_IMAGE = os.environ.get("ACTIVE_KTRANSLATE_IMAGE", "kentik/ktranslate:v2")
+ACTIVE_ALLOY_IMAGE = os.environ.get("ACTIVE_ALLOY_IMAGE", "grafana/alloy:v1.22.1")
 
 ALLOWED_IMAGE_PREFIXES = tuple(
     p.strip()
@@ -52,6 +78,7 @@ ALLOWED_IMAGE_PREFIXES = tuple(
 
 COLLECTOR_SVC = "collector.v1.CollectorService"
 MARK = "# managed-by: ktrans-sidecar"
+# Keys the sidecar always derives from Fleet. Everything else falls back to the local env.
 FLEET_OWNED = {"GROUP", "DISCOVERY_SOURCE", "TARGETS", "POLL_INTERVAL_SEC", "DISCOVERY_THREADS"}
 DEFAULTS = {
     "SNMP_VERSION": "v2c",
@@ -61,8 +88,17 @@ DEFAULTS = {
 }
 STATE_RE = re.compile(r"/\*\s*sidecar_state\s*\n(.*?)\*/", re.S)
 ENGINE_RE = re.compile(r"/\*\s*sidecar_engine\s*\n(.*?)\*/", re.S)
-NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+LISTENER_RE = re.compile(r"/\*\s*sidecar_listener\s*\n(.*?)\*/", re.S)
+# Site names become k8s deployment names (ktranslate-snmp-<site>), so use DNS-label rules.
+NAME_RE = re.compile(r"^[a-z]([a-z0-9-]{0,30}[a-z0-9])?$")
+LISTENER_NAME_RE = re.compile(r"^ktranslate-[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$")
 IMAGE_TAG_RE = re.compile(r"^[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+$")
+LISTENER_KINDS = {"netflow", "sflow", "syslog"}
+FLOW_KINDS = {"netflow", "sflow"}
+SERVICE_BY_KIND = {"netflow": "flow", "sflow": "flow-sflow", "syslog": "syslog"}
+# Mirrors local/scripts/generate-k8s-telemetry.py RESERVED_TCP / RESERVED_UDP.
+RESERVED_TCP = {4317, 4318, 12345, 9100}
+RESERVED_UDP = {11620, 1515, 2055, 6344}
 
 
 def log(event, **fields):
@@ -105,38 +141,68 @@ def get_config(last_hash, attrs):
     return fleet("GetConfig", body)
 
 
-def extract_desired(content):
-    """Return (site_blocks_count, {site: spec}, engine_policy_dict)."""
-    blocks = STATE_RE.findall(content)
-    sites = {}
-    for block in blocks:
+def parse_blocks(pattern, content, label):
+    out = []
+    for block in pattern.findall(content):
         doc = yaml.safe_load(block) or {}
         if not isinstance(doc, dict):
-            raise ValueError("sidecar_state must be a YAML mapping")
+            raise ValueError(f"{label} block must be a YAML mapping")
+        out.append(doc)
+    return out
+
+
+def extract_desired(content):
+    """Return (block_count, {site: spec}, engine_policy_dict)."""
+    docs = parse_blocks(STATE_RE, content, "sidecar_state")
+    sites = {}
+    for doc in docs:
         for name, spec in (doc.get("sites") or {}).items():
             name = str(name)
             if name in sites:
                 raise ValueError(f"site {name!r} declared in more than one sidecar_state block")
             sites[name] = spec or {}
 
-    engine_blocks = ENGINE_RE.findall(content)
     chosen_engine = {}
-    for block in engine_blocks:
-        doc = yaml.safe_load(block) or {}
-        eng = doc.get("engine") if isinstance(doc, dict) else None
+    for doc in parse_blocks(ENGINE_RE, content, "sidecar_engine"):
+        eng = doc.get("engine")
         if not isinstance(eng, dict):
             continue
         # Canary ring policy overrides default when both match a canary collector
         if eng.get("ring") == "canary" or not chosen_engine:
             chosen_engine = eng
 
-    return len(blocks), sites, chosen_engine
+    return len(docs), sites, chosen_engine
+
+
+def extract_listeners(content):
+    """Return the list of listener dicts, one per sidecar_listener block."""
+    items = []
+    names = set()
+    for doc in parse_blocks(LISTENER_RE, content, "sidecar_listener"):
+        item = doc.get("listener")
+        if not isinstance(item, dict):
+            raise ValueError("sidecar_listener block must contain a 'listener' mapping")
+        name = str(item.get("name", ""))
+        if name in names:
+            raise ValueError(f"listener {name!r} declared in more than one pipeline")
+        names.add(name)
+        items.append(item)
+    return items
+
+
+def port_ok(value):
+    if isinstance(value, bool):
+        return False
+    try:
+        return 1 <= int(value) <= 65535
+    except (TypeError, ValueError):
+        return False
 
 
 def validate_site(name, spec):
     errors = []
     if not NAME_RE.match(name):
-        errors.append("site name must be lowercase letters, digits, underscore, max 32 chars")
+        errors.append("site name must be lowercase letters, digits and hyphens (DNS label, max 32)")
     cidrs = spec.get("cidrs") or []
     if not isinstance(cidrs, list) or not cidrs:
         errors.append("cidrs must be a non-empty list")
@@ -153,17 +219,72 @@ def validate_site(name, spec):
             errors.append(f"bad ignore ip {ip!r}")
     if not isinstance(spec.get("revision"), int):
         errors.append("revision must be an integer")
+    for key in ("metalisten_port", "trap_port"):
+        if spec.get(key) is not None and not port_ok(spec.get(key)):
+            errors.append(f"{key} must be a port number 1-65535")
     return errors
 
 
-def validate_image(image):
-    if not image:
-        return None
-    if not IMAGE_TAG_RE.match(image):
-        return f"invalid image syntax {image!r}"
-    if not any(image.startswith(prefix) for prefix in ALLOWED_IMAGE_PREFIXES):
-        return f"image {image!r} not in ALLOWED_IMAGE_PREFIXES"
-    return None
+def validate_listener(item):
+    errors = []
+    name = str(item.get("name", ""))
+    if not LISTENER_NAME_RE.match(name):
+        errors.append(f"listener name {name!r} must match ktranslate-<name>")
+    kind = str(item.get("kind", ""))
+    if kind not in LISTENER_KINDS:
+        errors.append(f"kind {kind!r} not in {sorted(LISTENER_KINDS)}")
+    for key in ("port", "meta_port"):
+        if not port_ok(item.get(key)):
+            errors.append(f"{key} must be a port number 1-65535")
+    if kind in FLOW_KINDS and not item.get("nf_source"):
+        errors.append(f"nf_source required for {kind}")
+    extra = item.get("extra_args", [])
+    if not isinstance(extra, list) or not all(isinstance(a, str) for a in extra):
+        errors.append("extra_args must be a list of strings")
+    if not isinstance(item.get("enabled", True), bool):
+        errors.append("enabled must be true or false")
+    return errors
+
+
+def listener_json(item):
+    kind = str(item["kind"])
+    out = {
+        "name": str(item["name"]),
+        "service": str(item.get("service") or SERVICE_BY_KIND[kind]),
+        "kind": kind,
+        "port": int(item["port"]),
+        "meta_port": int(item["meta_port"]),
+        "extra_args": list(item.get("extra_args") or []),
+        "enabled": True,
+    }
+    if kind in FLOW_KINDS:
+        out["nf_source"] = str(item["nf_source"])
+    return out
+
+
+def port_conflicts(site_ports, listeners):
+    """site_ports: {site: (metalisten, trap)}; listeners: enabled, validated listener dicts."""
+    owners = {}
+    conflicts = []
+
+    def claim(proto, port, owner):
+        reserved = RESERVED_TCP if proto == "tcp" else RESERVED_UDP
+        if port in reserved:
+            conflicts.append(f"{owner} {proto}/{port} is reserved for a static lab service")
+            return
+        prev = owners.get((proto, port))
+        if prev:
+            conflicts.append(f"{proto}/{port} claimed by both {prev} and {owner}")
+        else:
+            owners[(proto, port)] = owner
+
+    for site, (metal, trap) in sorted(site_ports.items()):
+        claim("tcp", metal, f"site {site} metalisten")
+        claim("udp", trap, f"site {site} trap")
+    for item in listeners:
+        claim("tcp", item["meta_port"], f"listener {item['name']} metalisten")
+        claim("udp", item["port"], f"listener {item['name']} listen")
+    return conflicts
 
 
 def load_env(path):
@@ -178,7 +299,8 @@ def load_env(path):
     return out
 
 
-def render_group(name, spec, local):
+def resolve_site(name, spec, local):
+    """Merge Fleet spec over local defaults and secrets. Returns (values, errors)."""
     values = dict(DEFAULTS)
     values.update({k: v for k, v in local.items() if k not in FLEET_OWNED})
     values["GROUP"] = name
@@ -188,18 +310,43 @@ def render_group(name, spec, local):
         values["POLL_INTERVAL_SEC"] = str(int(spec["poll_interval_sec"]))
     if spec.get("discovery_threads"):
         values["DISCOVERY_THREADS"] = str(int(spec["discovery_threads"]))
+    if spec.get("metalisten_port") is not None:
+        values["METALISTEN_PORT"] = str(int(spec["metalisten_port"]))
+    if spec.get("trap_port") is not None:
+        values["TRAP_PORT"] = str(int(spec["trap_port"]))
+    if spec.get("site"):
+        values["SITE"] = str(spec["site"])
     if spec.get("aws_secret_name"):
         values["SNMP_V3_SECRET"] = str(spec["aws_secret_name"])
     if spec.get("ignores"):
         values["IGNORE_IPS"] = ",".join(str(ip) for ip in spec["ignores"])
+    errors = []
+    for key, spec_key in (("METALISTEN_PORT", "metalisten_port"), ("TRAP_PORT", "trap_port")):
+        if not port_ok(values.get(key)):
+            errors.append(f"{key} missing (set {spec_key} in Fleet or in the local env)")
+    return values, errors
+
+
+def render_group(values):
     lines = [MARK, "# Fleet owns targets & schedule. SNMP secrets come from local-secrets or AWS Secrets Manager ARN."]
-    for key in sorted(values, key=lambda k: (k not in ("GROUP", "DISCOVERY_SOURCE", "TARGETS"), k)):
+    lead = ("GROUP", "DISCOVERY_SOURCE", "TARGETS")
+    for key in sorted(values, key=lambda k: (k not in lead, k)):
         lines.append(f'{key}="{values[key]}"')
     return "\n".join(lines) + "\n"
 
 
 def has_credentials(local, spec):
     return bool(local.get("SNMP_V2_COMMUNITY") or local.get("SNMP_V3_USER") or spec.get("aws_secret_name"))
+
+
+def validate_image(image):
+    if not image:
+        return None
+    if not IMAGE_TAG_RE.match(image):
+        return f"invalid image syntax {image!r}"
+    if not any(image.startswith(prefix) for prefix in ALLOWED_IMAGE_PREFIXES):
+        return f"image {image!r} not in ALLOWED_IMAGE_PREFIXES"
+    return None
 
 
 def write_atomic(path, text):
@@ -210,7 +357,8 @@ def write_atomic(path, text):
     os.replace(tmp, path)
 
 
-def prune(groups_dir, keep):
+def prune(groups_dir, declared):
+    """Remove files this sidecar wrote for sites that are no longer declared in Fleet."""
     if not os.path.isdir(groups_dir):
         return []
     removed = []
@@ -218,7 +366,7 @@ def prune(groups_dir, keep):
         if not fn.endswith(".env"):
             continue
         site = fn[:-4]
-        if site in keep:
+        if site in declared:
             continue
         path = os.path.join(groups_dir, fn)
         with open(path, encoding="utf-8") as f:
@@ -230,8 +378,8 @@ def prune(groups_dir, keep):
 
 
 def reconcile_sites(sites):
-    results = {}
-    groups_dir = os.path.join(STATE_DIR, "groups")
+    """Return (results, rendered_text) for declared sites. Nothing is written here."""
+    results, rendered = {}, {}
     for name, spec in sorted(sites.items()):
         errors = validate_site(name, spec)
         if errors:
@@ -242,17 +390,99 @@ def reconcile_sites(sites):
         if not has_credentials(local, spec):
             results[name] = {"status": "missing_credentials", "expected": secrets_path}
             continue
-        text = render_group(name, spec, local)
-        write_atomic(os.path.join(groups_dir, f"{name}.env"), text)
+        values, errors = resolve_site(name, spec, local)
+        if errors:
+            results[name] = {"status": "invalid", "errors": errors}
+            continue
+        rendered[name] = render_group(values)
         results[name] = {
             "status": "rendered",
             "revision": spec["revision"],
-            "rescan_nonce": spec.get("rescan_nonce", 1),
+            "rescan_nonce": int(spec.get("rescan_nonce", 1)),
             "cidrs": spec["cidrs"],
+            "metalisten_port": int(values["METALISTEN_PORT"]),
+            "trap_port": int(values["TRAP_PORT"]),
         }
-    rendered_names = {k for k, v in results.items() if v["status"] == "rendered"}
-    pruned = prune(groups_dir, keep=rendered_names)
-    return results, pruned
+    return results, rendered
+
+
+def reconcile_listeners(items):
+    """Return (results, enabled_listener_json_list)."""
+    results, enabled = {}, []
+    for item in items:
+        name = str(item.get("name", ""))
+        errors = validate_listener(item)
+        if errors:
+            results[name] = {"status": "invalid", "errors": errors}
+            continue
+        if not item.get("enabled", True):
+            results[name] = {"status": "disabled"}
+            continue
+        enabled.append(listener_json(item))
+        results[name] = {"status": "valid", "port": int(item["port"]), "meta_port": int(item["meta_port"])}
+    return results, enabled
+
+
+def listeners_document(enabled):
+    return json.dumps({"listeners": enabled}, indent=2) + "\n"
+
+
+def parse_group_text(text):
+    out = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        out[k.strip()] = v.strip().strip('"').strip("'")
+    return out
+
+
+def group_drift(site, text):
+    """Keys that differ between the rendered group and the live file (values never logged)."""
+    live_path = os.path.join(LIVE_GROUPS_DIR, f"{site}.env")
+    if not LIVE_GROUPS_DIR:
+        return None
+    if not os.path.exists(live_path):
+        return {"live_missing": True}
+    with open(live_path, encoding="utf-8") as f:
+        live = parse_group_text(f.read())
+    want = parse_group_text(text)
+    keys = sorted(k for k in set(live) | set(want) if live.get(k) != want.get(k))
+    return {"changed_keys": keys} if keys else {}
+
+
+def listeners_drift(enabled):
+    if not LIVE_LISTENERS_JSON:
+        return None
+    if not os.path.exists(LIVE_LISTENERS_JSON):
+        return {"live_missing": True}
+    with open(LIVE_LISTENERS_JSON, encoding="utf-8") as f:
+        data = json.load(f)
+    live = data.get("listeners") if isinstance(data, dict) else data
+    live_norm = sorted((json.dumps(x, sort_keys=True) for x in live or []))
+    want_norm = sorted((json.dumps(x, sort_keys=True) for x in enabled))
+    return {} if live_norm == want_norm else {"changed": True}
+
+
+def load_applied():
+    path = os.path.join(STATE_DIR, "applied.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_applied(state):
+    write_atomic(os.path.join(STATE_DIR, "applied.json"), json.dumps(state, indent=2, sort_keys=True) + "\n")
+
+
+def digest_text(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def digest_of(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
@@ -306,7 +536,7 @@ def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
 
     new_active_k = active_ktrans_image
     new_active_a = active_alloy_image
-    if (want_k != active_ktrans_image or want_a != active_alloy_image):
+    if want_k != active_ktrans_image or want_a != active_alloy_image:
         if UPGRADE_COMMAND:
             proc = run_shell(UPGRADE_COMMAND, {"KTRANSLATE_IMAGE": want_k, "ALLOY_IMAGE": want_a})
             log("upgrade", want_ktranslate=want_k, want_alloy=want_a, **proc)
@@ -323,7 +553,7 @@ def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
                     "reload_nonce": reload_nonce,
                 }
         else:
-            # Staged in engine.env (no live compose target wired yet)
+            # Staged in engine.env; the k3s apply path reads KTRANSLATE_IMAGE from local/.env.
             new_active_k, new_active_a = f"staged:{want_k}", f"staged:{want_a}"
 
     return {
@@ -339,13 +569,18 @@ def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
 
 def run_shell(cmd, extra_env=None):
     env = {**os.environ, **(extra_env or {})}
-    proc = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True, timeout=900, env=env)
+    proc = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True, timeout=1800, env=env)
     tail = (proc.stdout + proc.stderr)[-800:]
     return {"ok": proc.returncode == 0, "exit": proc.returncode, "tail": tail}
 
 
-def digest_of(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:16]
+def apply_command():
+    if APPLY_BACKEND == "k3s":
+        # Run through bash: the checkout may not carry the executable bit.
+        return "bash " + shlex.quote(K3S_APPLY_SCRIPT)
+    if APPLY_BACKEND == "compose":
+        return APPLY_COMMAND
+    return ""
 
 
 def compact_sites_status(results):
@@ -365,22 +600,145 @@ def write_status(status):
     write_atomic(os.path.join(STATE_DIR, "status.json"), json.dumps(status, indent=2, default=str) + "\n")
 
 
+def reconcile_cycle(sites, listener_items, engine, active, prev):
+    """One pass: render, check ports, decide whether to apply. Returns (status, new_active, applied_state_or_None)."""
+    eng_state = reconcile_engine(engine, active["ktrans"], active["alloy"])
+    active["ktrans"] = eng_state["active_ktranslate_image"]
+    active["alloy"] = eng_state["active_alloy_image"]
+
+    results, rendered = reconcile_sites(sites)
+    lis_results, enabled = reconcile_listeners(listener_items)
+    listeners_invalid = any(v["status"] == "invalid" for v in lis_results.values())
+
+    site_ports = {n: (results[n]["metalisten_port"], results[n]["trap_port"]) for n in rendered}
+    conflicts = port_conflicts(site_ports, enabled)
+    blocked = bool(conflicts)
+    if blocked:
+        log("port_conflict", conflicts=conflicts)
+
+    removed_on_disk, drift = [], {}
+    listeners_written = False
+    if not blocked:
+        removed_on_disk = prune(GROUPS_DIR, declared=set(sites))
+        for name, text in rendered.items():
+            write_atomic(os.path.join(GROUPS_DIR, f"{name}.env"), text)
+        if removed_on_disk:
+            log("pruned_sites", pruned=removed_on_disk)
+        if listener_items and not listeners_invalid:
+            write_atomic(LISTENERS_JSON, listeners_document(enabled))
+            listeners_written = True
+
+    for name, text in rendered.items():
+        d = group_drift(name, text)
+        if d is not None:
+            drift[name] = d
+    lis_drift = listeners_drift(enabled) if listener_items else None
+
+    site_digests = {n: digest_text(t) for n, t in rendered.items()}
+    rescan = {n: results[n]["rescan_nonce"] for n in rendered}
+    listeners_digest = digest_of(enabled) if listener_items else None
+
+    all_sites_ok = all(v["status"] == "rendered" for v in results.values())
+    if prev is None:
+        # No baseline: judge by the live files. No live dir means assume in sync (no storm on restart).
+        changed = [n for n in rendered if drift.get(n) not in (None, {})]
+        rescan_changed = []
+        listeners_changed = bool(lis_drift)
+    else:
+        changed = [n for n in rendered if site_digests[n] != prev.get("sites", {}).get(n)]
+        rescan_changed = [n for n in rendered if rescan[n] != prev.get("rescan", {}).get(n)]
+        listeners_changed = listeners_digest != prev.get("listeners")
+    removed = [n for n in (prev or {}).get("sites", {}) if n not in sites]
+    needs_apply = bool(changed or rescan_changed or listeners_changed or removed)
+    desired = digest_of({"sites": site_digests, "rescan": rescan, "listeners": listeners_digest})
+
+    status = {
+        "status": "degraded",
+        "sidecar_version": SIDECAR_VERSION,
+        "backend": APPLY_BACKEND,
+        "desired_digest": desired,
+        "engine": eng_state,
+        "sites": results,
+        "listeners": lis_results,
+        "port_conflicts": conflicts,
+        "drift": drift,
+        "listeners_drift": lis_drift,
+        "listeners_written": listeners_written,
+        "removed_sites": removed,
+    }
+    cmd = apply_command()
+    apply_ok = None  # None = no apply attempted this cycle
+    if blocked:
+        status["hold"] = "port_conflict"
+    elif eng_state["maintenance_mode"]:
+        status["hold"] = "maintenance"
+    elif not all_sites_ok or listeners_invalid:
+        status["hold"] = "invalid_or_missing_state"
+    elif APPLY_BACKEND == "render":
+        status["hold"] = "render_only"
+    elif not needs_apply:
+        apply_ok = True  # already in sync with the baseline
+    elif not cmd:
+        status["hold"] = "no_apply_command"
+    elif desired == active.get("failed"):
+        status["hold"] = "apply_failed_awaiting_change"
+    else:
+        proc = run_shell(cmd, {
+            "SIDECAR_HASH": desired,
+            "GROUPS_DIR": GROUPS_DIR,
+            "LISTENERS_JSON": LISTENERS_JSON,
+            "CHANGED_GROUPS": ",".join(changed),
+            "RESCAN_GROUPS": ",".join(rescan_changed),
+            "REMOVED_GROUPS": ",".join(removed),
+        })
+        log("apply", digest=desired, changed=changed, rescan=rescan_changed, removed=removed, **proc)
+        apply_ok = proc["ok"]
+        active["failed"] = None if apply_ok else desired
+        if not apply_ok:
+            status["hold"] = "apply_failed"
+
+    if blocked:
+        overall = "blocked"
+    elif eng_state["maintenance_mode"]:
+        overall = "paused"
+    elif (apply_ok is False or not all_sites_ok or listeners_invalid
+          or eng_state["policy_status"] not in ("ok", "default")):
+        overall = "degraded"
+    elif APPLY_BACKEND == "render":
+        overall = "rendered"
+    elif apply_ok is None and needs_apply:
+        overall = "degraded"  # wants an apply it cannot make (see hold)
+    else:
+        overall = "ok"
+    status["status"] = overall
+
+    # Baseline only moves when Fleet state is actually live (or confirmed in sync).
+    # Render-only never records a baseline: nothing was applied.
+    new_applied = None
+    if APPLY_BACKEND != "render" and apply_ok is True and not blocked and all_sites_ok and not listeners_invalid:
+        new_applied = {"sites": site_digests, "rescan": rescan, "listeners": listeners_digest}
+    return status, new_applied
+
+
 def main():
+    if APPLY_BACKEND not in ("render", "k3s", "compose"):
+        raise SystemExit(f"APPLY_BACKEND must be render, k3s or compose (got {APPLY_BACKEND!r})")
+    if APPLY_BACKEND == "k3s" and not (K3S_APPLY_SCRIPT and os.path.isfile(K3S_APPLY_SCRIPT)):
+        raise SystemExit("APPLY_BACKEND=k3s needs K3S_APPLY_SCRIPT pointing at apply-k3s.sh")
+    if APPLY_BACKEND == "render" and APPLY_COMMAND:
+        log("warning", note="APPLY_COMMAND set but APPLY_BACKEND=render; nothing will be applied")
+
     current_attrs = dict(BASE_ATTRS)
     current_attrs["sidecar_version"] = SIDECAR_VERSION
     current_attrs.setdefault("upgrade_ring", "stable")
-    log("start", collector=COLLECTOR_ID, version=SIDECAR_VERSION, poll_seconds=POLL_SECONDS)
+    log("start", collector=COLLECTOR_ID, version=SIDECAR_VERSION, backend=APPLY_BACKEND, poll_seconds=POLL_SECONDS)
     register(current_attrs)
 
     fleet_hash = None
-    sites = {}
+    sites, listener_items, engine = {}, [], {}
     has_seen_config = False
-    engine = {}
-    rendered_digest = None
-    applied_digest = None
-    failed_digest = None
-    active_ktrans_image = "kentik/ktranslate:v2"
-    active_alloy_image = "grafana/alloy:v1.22.1"
+    active = {"ktrans": ACTIVE_KTRANSLATE_IMAGE, "alloy": ACTIVE_ALLOY_IMAGE, "failed": None}
+    prev = load_applied()
     last_reload_nonce = 0
     last_report = None
 
@@ -389,64 +747,36 @@ def main():
             resp = get_config(fleet_hash, current_attrs)
             if not resp.get("notModified"):
                 fleet_hash = resp.get("hash", fleet_hash)
-                _, parsed_sites, parsed_engine = extract_desired(resp.get("content", ""))
-                if parsed_sites != sites or parsed_engine != engine:
-                    log("desired_state_changed", sites=sorted(parsed_sites), engine_ring=parsed_engine.get("ring", "none"))
-                sites = parsed_sites
-                engine = parsed_engine
+                content = resp.get("content", "")
+                _, parsed_sites, parsed_engine = extract_desired(content)
+                parsed_listeners = extract_listeners(content)
+                if parsed_sites != sites or parsed_engine != engine or parsed_listeners != listener_items:
+                    log(
+                        "desired_state_changed",
+                        sites=sorted(parsed_sites),
+                        listeners=sorted(str(x.get("name")) for x in parsed_listeners),
+                        engine_ring=parsed_engine.get("ring", "none"),
+                    )
+                sites, listener_items, engine = parsed_sites, parsed_listeners, parsed_engine
                 has_seen_config = True
 
             if not has_seen_config:
                 status = {"status": "waiting", "reason": "no config fetched yet"}
             else:
-                eng_state = reconcile_engine(engine, active_ktrans_image, active_alloy_image)
-                active_ktrans_image = eng_state["active_ktranslate_image"]
-                active_alloy_image = eng_state["active_alloy_image"]
+                status, new_applied = reconcile_cycle(sites, listener_items, engine, active, prev)
+                if new_applied is not None:
+                    prev = new_applied
+                    save_applied(prev)
 
-                digest = digest_of(sites)
-                results, pruned = reconcile_sites(sites)
-                if pruned:
-                    log("pruned_sites", pruned=pruned)
-                all_sites_ok = all(v["status"] == "rendered" for v in results.values())
-
-                if all_sites_ok and not eng_state["maintenance_mode"]:
-                    if APPLY_COMMAND and digest not in (applied_digest, failed_digest):
-                        proc = run_shell(APPLY_COMMAND, {"SIDECAR_HASH": digest})
-                        log("apply", digest=digest, **proc)
-                        if proc["ok"]:
-                            applied_digest = digest
-                        else:
-                            failed_digest = digest
-                    elif not APPLY_COMMAND and digest != rendered_digest:
-                        log("rendered", digest=digest, sites=sorted(results))
-                    rendered_digest = digest
-
-                want_reload = eng_state.get("reload_nonce", 0)
-                if want_reload and want_reload != last_reload_nonce and not eng_state["maintenance_mode"]:
+                want_reload = status["engine"].get("reload_nonce", 0)
+                if want_reload and want_reload != last_reload_nonce and not status["engine"]["maintenance_mode"]:
                     if RELOAD_COMMAND:
                         proc = run_shell(RELOAD_COMMAND)
                         log("reload", nonce=want_reload, **proc)
                     else:
                         log("reload_ack", nonce=want_reload, note="RELOAD_COMMAND unset; acknowledged")
                     last_reload_nonce = want_reload
-
-                if eng_state["maintenance_mode"]:
-                    overall = "paused"
-                elif all_sites_ok and eng_state["policy_status"] == "ok" and digest != failed_digest:
-                    overall = "ok"
-                else:
-                    overall = "degraded"
-
-                status = {
-                    "status": overall,
-                    "sidecar_version": SIDECAR_VERSION,
-                    "desired_digest": digest,
-                    "rendered_digest": rendered_digest,
-                    "applied_digest": applied_digest,
-                    "engine": eng_state,
-                    "last_reload_nonce": last_reload_nonce,
-                    "sites": results,
-                }
+                status["last_reload_nonce"] = last_reload_nonce
 
             status["checked_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
             write_status(status)
@@ -455,21 +785,26 @@ def main():
             attrs = dict(BASE_ATTRS)
             attrs.setdefault("upgrade_ring", "stable")
             attrs["sidecar_version"] = SIDECAR_VERSION
+            attrs["sidecar_backend"] = APPLY_BACKEND
             attrs["sidecar_status"] = status["status"]
             attrs["sidecar_desired_digest"] = str(status.get("desired_digest") or "")
-            attrs["sidecar_rendered_digest"] = str(status.get("rendered_digest") or "")
-            attrs["sidecar_applied_digest"] = str(status.get("applied_digest") or "")
             attrs["sites_status"] = compact_sites_status(status.get("sites") or {})
+            attrs["listeners_status"] = ",".join(
+                f"{k}:{v['status']}" for k, v in sorted((status.get("listeners") or {}).items())
+            )[:240] or "none"
+            attrs["port_conflicts"] = str(len(status.get("port_conflicts") or []))
             attrs["ktranslate_desired_image"] = str(eng.get("desired_ktranslate_image") or "")
             attrs["ktranslate_active_image"] = str(eng.get("active_ktranslate_image") or "")
             attrs["engine_policy_status"] = str(eng.get("policy_status") or "")
             attrs["last_reload_nonce"] = str(status.get("last_reload_nonce") or 0)
+            attrs["sidecar_hold"] = str(status.get("hold") or "")
 
             if attrs != last_report:
                 register(attrs)
                 current_attrs = attrs
                 last_report = dict(attrs)
-                log("reported", status=attrs["sidecar_status"], sites=attrs["sites_status"], image=attrs["ktranslate_active_image"])
+                log("reported", status=attrs["sidecar_status"], sites=attrs["sites_status"],
+                    listeners=attrs["listeners_status"], hold=attrs["sidecar_hold"])
         except Exception as exc:
             log("error", error=scrub(str(exc))[:400])
         time.sleep(POLL_SECONDS)

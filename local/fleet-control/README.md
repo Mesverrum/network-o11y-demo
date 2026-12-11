@@ -43,6 +43,64 @@ folder (with `.gcx-page.json` and `packages/`) lives outside git; copy
 folder is lost before the page is published, start a new draft with
 `pages drafts create` and overlay the same files.
 
-The reconciler was tested on the personal `marcnetterfield` stack in WSL
-Docker (render only, no apply). Colocated k3s apply, listener pipelines
-(`local/listeners.json`) and hyphenated site IDs are next.
+## Reconciler v0.3 (`sidecar/reconciler.py`)
+
+| Concern | Behaviour |
+|---|---|
+| Site IDs | DNS labels (`srl-hq`, `srl-branch1`). Underscores are rejected because the ID becomes a k8s Deployment name. Fleet pipeline names use underscores (`ktrans_site_srl_hq`). |
+| Ports | Each site needs `metalisten_port` and `trap_port` in Fleet, or in the local env as a fallback. |
+| Listeners | `/* sidecar_listener */` blocks render `local/listeners.json` in the generator's format. The sidecar never writes an empty listener file. A listener with `enabled: false` is kept in Fleet but left out of the file. |
+| Port registry | Same rules as `generate-k8s-telemetry.py`: site metalisten and listener meta ports are TCP, trap and listener ports are UDP, and the static reserved ports are refused. Any conflict blocks every write and every apply until Fleet is fixed. |
+| Backends | `APPLY_BACKEND=render` (default): write files, never apply. `k3s`: run `apply-k3s.sh`. `compose`: legacy `APPLY_COMMAND`. |
+| Baseline | `applied.json` in `STATE_DIR` records what was applied. On a cold start with no baseline, the sidecar compares against the live files instead of re-applying everything. |
+| Rescan | A site is rediscovered when its targets change or its `rescan_nonce` is bumped. |
+| Removed sites | A site removed from Fleet has its rendered file pruned. Its k8s Deployment is never deleted automatically. |
+| Failures | A failed apply is not retried until Fleet state changes. |
+| Drift | With `LIVE_GROUPS_DIR` set, `status.json` reports the keys that differ from the live files (`render-only diff`). Values are never logged. |
+
+`apply-k3s.sh` runs the lab's own steps in order: `deploy-ktranslate-golden.sh`,
+then `run-colocated-discovery.sh` with `SKIP_RELOAD=1` for each rescanned site,
+then a second deploy so device catalogs pick up the new discovery, then one
+`reload-ktranslate-devices.sh`. `APPLY_DRY_RUN=1` prints the plan and runs
+nothing. It refuses to run if `GROUPS_DIR` or `LISTENERS_JSON` point anywhere
+other than the repo's `local/` paths.
+
+On the colocated host the sidecar runs as a host process (python3 with
+pyyaml), not in the container. The apply path needs `kubectl` and the repo
+checkout. Point `GROUPS_DIR` at `/opt/network-o11y-demo/local/groups` and
+`LISTENERS_JSON` at `/opt/network-o11y-demo/local/listeners.json`, and set
+`LIVE_GROUPS_DIR` to the same folder for the drift report.
+
+Tests (no network, no cluster): `python -m unittest -v sidecar/test_reconciler_v03.py`.
+One test loads the generator's own `load_listeners()` and checks that the
+rendered listener file passes it.
+
+## fleet_ctl (`fleet_ctl.py`)
+
+Reads the lab's group files (only non-secret keys) and `listeners.json` and
+writes `ktrans_site_*`, `ktrans_listener_*` and optionally `ktrans_engine_default`
+pipelines. Every pipeline is round-tripped through the reconciler's own parser
+and port check before anything is sent. `plan` and `import` without `--apply`
+are dry runs. Token: `FLEET_TOKEN`, or `FLEET_TOKEN_FILE` plus `FLEET_TOKEN_KEY`.
+
+Imported 2026-12-10 from the colocated host (repo HEAD `2103df2`): `ktrans_site_srl_hq`
+(3 IPs, 9997/1620), `ktrans_site_srl_branch1` (1 IP, 9999/1621),
+`ktrans_site_srl_branch2` (1 IP, 9993/1622), and the three default listeners.
+Those pipelines match `role="ktrans-sidecar"`, so nothing deploys until a
+collector registers with that role.
+
+Note: the `ktrans_engine_default` pipeline still holds the test policy from
+the first networko11ydev test (`kentik/ktranslate:v2`). It does not match the
+lab image. Replace it with `--engine-ktranslate` / `--engine-alloy` before any
+sidecar registers against it.
+
+## Still to do
+
+- Render-only diff on the host with the full live files (the snapshot used
+  here strips credentials, so `SNMP_*` and `TRAP_COMMUNITY` always differ).
+  Routing keys already match: targets, ports, site, discovery threads and poll
+  interval.
+- Apply per group on the host, in order branch2, branch1, hq, with a maintenance
+  freeze around workshops.
+- Replace the manual `ktranslate-snmp-test-hq` Deployment.
+- Pages UX for listeners, the port registry and advanced options.

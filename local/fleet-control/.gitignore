@@ -8,3 +8,4 @@ pages/pnpm-lock.yaml
 sidecar/.env.fm
 sidecar/state/
 sidecar/local-secrets/
+__pycache__/
