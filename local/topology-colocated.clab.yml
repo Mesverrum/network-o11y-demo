@@ -7,6 +7,10 @@
 # Laptop lab keeps topology.clab.yml (reduced 5-node). Set LAB_FABRIC_PROFILE=colocated
 # on the EC2 host (userdata / colocated-fabric-bringup.sh).
 
+# Management IPs are pinned (172.20.20.0/24, network clab). The Fleet site pipelines
+# (ktrans_site_srl-hq/branch1/branch2) list these as discovery CIDRs; a fresh deploy that
+# hands out random addresses sends devices to the wrong site poller.
+#   srl-hq: spine1 .5, leaf1 .9, leaf2 .10 | srl-branch1: leaf-br1 .6 | srl-branch2: leaf-br2 .3
 name: srl-colocated
 prefix: ""
 
@@ -23,36 +27,42 @@ topology:
 
   nodes:
     spine1:
+      mgmt-ipv4: 172.20.20.5
       group: spine
       labels:
         site: hq
       startup-config: configs/fabric/spine1.cfg
 
     leaf1:
+      mgmt-ipv4: 172.20.20.9
       group: leaf
       labels:
         site: hq
       startup-config: configs/fabric/leaf1.cfg
 
     leaf2:
+      mgmt-ipv4: 172.20.20.10
       group: leaf
       labels:
         site: hq
       startup-config: configs/fabric/leaf2.cfg
 
     leaf-br1:
+      mgmt-ipv4: 172.20.20.6
       group: leaf
       labels:
         site: branch1
       startup-config: configs/fabric/leaf-br1.cfg
 
     leaf-br2:
+      mgmt-ipv4: 172.20.20.3
       group: leaf
       labels:
         site: branch2
       startup-config: configs/fabric/leaf-br2.cfg
 
     client1:
+      mgmt-ipv4: 172.20.20.11
       kind: linux
       group: server
       labels:
@@ -64,6 +74,7 @@ topology:
         - iperf3 -s -p 5202 -D > /dev/null 2>&1
 
     client2:
+      mgmt-ipv4: 172.20.20.12
       kind: linux
       group: server
       labels:
@@ -73,6 +84,7 @@ topology:
         - ip -6 address add 2002::172:17:0:2/96 dev eth1
 
     client-br1:
+      mgmt-ipv4: 172.20.20.13
       kind: linux
       group: server
       labels:
@@ -83,6 +95,7 @@ topology:
         - iperf3 -s -p 5201 -D > /dev/null 2>&1
 
     client-br2:
+      mgmt-ipv4: 172.20.20.14
       kind: linux
       group: server
       labels:
