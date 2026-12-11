@@ -69,6 +69,11 @@ elif [[ -n "${GC_OTLP_URL_3:-}${GC_OTLP_ACCOUNT_3:-}${GC_OTLP_KEY_3:-}" ]]; then
   exit 1
 fi
 
+if [[ -n "${GC_FM_TOKEN:-}" ]]; then
+  SECRET_ARGS+=(--from-literal=GC_FM_TOKEN="${GC_FM_TOKEN}")
+  echo "Fleet: + GC_FM_TOKEN (remotecfg)"
+fi
+
 kubectl create namespace network-lab --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n network-lab create secret generic grafana-cloud-credentials \
   "${SECRET_ARGS[@]}" \

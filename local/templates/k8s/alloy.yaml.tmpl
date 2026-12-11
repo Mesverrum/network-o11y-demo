@@ -96,11 +96,14 @@ spec:
                   optional: true
             - name: KTRANS_HOST
               value: "__KTRANS_HOST__"
+            # Fleet Management token for remotecfg (LAB_ALLOY_FLEET=1). Separate from the OTLP key:
+            # it must belong to the stack that holds the pipelines (networko11ydev).
             - name: GC_FM_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: grafana-cloud-credentials
-                  key: GC_OTLP_KEY
+                  key: GC_FM_TOKEN
+                  optional: true
           securityContext:
             capabilities:
               add: ["NET_RAW"]
