@@ -1,0 +1,10 @@
+{
+  "listeners": [
+    {"name": "ktranslate-flow", "service": "flow", "kind": "netflow", "port": 9995,
+     "nf_source": "netflow9", "meta_port": 9996, "extra_args": ["--dns=127.0.0.1:53"], "enabled": true},
+    {"name": "ktranslate-sflow", "service": "flow-sflow", "kind": "sflow", "port": 6343,
+     "nf_source": "sflow", "meta_port": 9994, "extra_args": ["--dns=127.0.0.1:53"], "enabled": true},
+    {"name": "ktranslate-syslog", "service": "syslog", "kind": "syslog", "port": 1514,
+     "meta_port": 9998, "extra_args": [], "enabled": true}
+  ]
+}

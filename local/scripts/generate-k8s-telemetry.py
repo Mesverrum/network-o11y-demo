@@ -10,6 +10,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -27,6 +28,23 @@ STATE_HOST_PATH = "/opt/network-o11y-demo/local/state"
 HOST_NETWORK_STRATEGY = """  strategy:
     type: Recreate
 """
+# Non-SNMP ktranslate collectors. local/listeners.json (gitignored, written by
+# the Fleet sidecar or by hand from listeners.json.sample) replaces this list.
+DEFAULT_LISTENERS = [
+    {"name": "ktranslate-flow", "service": "flow", "kind": "netflow", "port": 9995,
+     "nf_source": "netflow9", "meta_port": 9996, "extra_args": ["--dns=127.0.0.1:53"]},
+    {"name": "ktranslate-sflow", "service": "flow-sflow", "kind": "sflow", "port": 6343,
+     "nf_source": "sflow", "meta_port": 9994, "extra_args": ["--dns=127.0.0.1:53"]},
+    {"name": "ktranslate-syslog", "service": "syslog", "kind": "syslog", "port": 1514,
+     "meta_port": 9998, "extra_args": []},
+]
+LISTENER_KINDS = {"netflow", "sflow", "syslog"}
+LISTENER_NAME_RE = re.compile(r"^ktranslate-[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$")
+# hostNetwork: every collector shares the node's port space with Alloy.
+# Alloy OTLP 4317/4318 and HTTP 12345; topology exporter 9100; Alloy fork
+# dual-write UDP listeners (traps 11620, syslog 1515, netflow 2055, sFlow 6344).
+RESERVED_TCP = {4317, 4318, 12345, 9100}
+RESERVED_UDP = {11620, 1515, 2055, 6344}
 
 
 def load_local_env() -> None:
@@ -185,6 +203,69 @@ def load_group_listener_ports() -> dict[str, tuple[int, int]]:
         if group and metal is not None and trap is not None:
             ports[group] = (metal, trap)
     return ports
+
+
+def load_listeners() -> list[dict]:
+    path = LOCAL / "listeners.json"
+    if not path.is_file():
+        return [dict(item) for item in DEFAULT_LISTENERS]
+    data = json.loads(read_text(path))
+    items = data.get("listeners") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        raise SystemExit(f"{path}: expected a list under 'listeners'")
+    out: list[dict] = []
+    seen: set[str] = set()
+    for item in items:
+        name = str(item.get("name", ""))
+        kind = str(item.get("kind", ""))
+        if not LISTENER_NAME_RE.match(name):
+            raise SystemExit(f"{path}: listener name '{name}' must match {LISTENER_NAME_RE.pattern}")
+        if name in seen:
+            raise SystemExit(f"{path}: duplicate listener '{name}'")
+        if kind not in LISTENER_KINDS:
+            raise SystemExit(f"{path}: listener '{name}' kind '{kind}' not in {sorted(LISTENER_KINDS)}")
+        if kind in {"netflow", "sflow"} and not item.get("nf_source"):
+            raise SystemExit(f"{path}: listener '{name}' needs nf_source")
+        seen.add(name)
+        if item.get("enabled", True):
+            out.append(item)
+    return out
+
+
+def check_port(port: object, label: str) -> int:
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise SystemExit(f"port registry: {label} has invalid port {port!r}")
+    return port
+
+
+def validate_ports(listener_ports: dict[str, tuple[int, int]], listeners: list[dict]) -> None:
+    owners: dict[tuple[str, int], str] = {}
+
+    def claim(proto: str, port: object, owner: str) -> None:
+        p = check_port(port, owner)
+        reserved = RESERVED_TCP if proto == "tcp" else RESERVED_UDP
+        if p in reserved:
+            raise SystemExit(f"port registry: {owner} {proto}/{p} is reserved for a static lab service")
+        prev = owners.get((proto, p))
+        if prev:
+            raise SystemExit(f"port registry: {proto}/{p} claimed by both {prev} and {owner}")
+        owners[(proto, p)] = owner
+
+    for group, (metal, trap) in sorted(listener_ports.items()):
+        claim("tcp", metal, f"group {group} metalisten")
+        claim("udp", trap, f"group {group} trap")
+    for item in listeners:
+        claim("tcp", item.get("meta_port"), f"listener {item['name']} metalisten")
+        claim("udp", item.get("port"), f"listener {item['name']} {item['kind']}")
+
+
+def listener_manifest(item: dict, host: str) -> str:
+    extra = list(item.get("extra_args") or [])
+    if item["kind"] == "syslog":
+        return flow_collector(item["name"], item["service"], host, None, None, item["meta_port"],
+                              [f"--syslog.source=0.0.0.0:{item['port']}"] + extra)
+    return flow_collector(item["name"], item["service"], host, item["port"], item["nf_source"],
+                          item["meta_port"], extra)
 
 
 def snmp_deployments(
@@ -484,6 +565,8 @@ def main() -> int:
     host = load_ktrans_host()
     groups = load_poller_configs()
     listener_ports = load_group_listener_ports()
+    listeners = load_listeners()
+    validate_ports(listener_ports, listeners)
     catalog_path = LOCAL / "config" / "catalog.yaml"
     if not catalog_path.exists():
         raise SystemExit(f"missing {catalog_path}")
@@ -644,29 +727,8 @@ data:
 
     write_manifest("ktranslate-poller-configmaps.yaml", poller_configmaps(groups), args.dry_run)
     write_manifest("ktranslate-snmp.yaml", snmp_deployments(groups, host, listener_ports), args.dry_run)
-    write_manifest(
-        "ktranslate-flow.yaml",
-        flow_collector("ktranslate-flow", "flow", host, 9995, "netflow9", 9996, ["--dns=127.0.0.1:53"]),
-        args.dry_run,
-    )
-    write_manifest(
-        "ktranslate-sflow.yaml",
-        flow_collector("ktranslate-sflow", "flow-sflow", host, 6343, "sflow", 9994, ["--dns=127.0.0.1:53"]),
-        args.dry_run,
-    )
-    write_manifest(
-        "ktranslate-syslog.yaml",
-        flow_collector(
-            "ktranslate-syslog",
-            "syslog",
-            host,
-            None,
-            None,
-            9998,
-            ["--syslog.source=0.0.0.0:1514"],
-        ),
-        args.dry_run,
-    )
+    for item in listeners:
+        write_manifest(f"{item['name']}.yaml", listener_manifest(item, host), args.dry_run)
     write_manifest("flow-dns.yaml", flow_dns_manifest(host), args.dry_run)
 
     resources = [
@@ -679,9 +741,7 @@ data:
         "catalog-configmap.yaml",
         "ktranslate-poller-configmaps.yaml",
         "ktranslate-snmp.yaml",
-        "ktranslate-flow.yaml",
-        "ktranslate-sflow.yaml",
-        "ktranslate-syslog.yaml",
+        *[f"{item['name']}.yaml" for item in listeners],
         "gnmic-configmap.yaml",
         "gnmic.yaml",
     ]

@@ -11,6 +11,7 @@ values.local.yaml
 # Local lab secrets / mutable ktranslate discovery state
 local/.env
 local/groups/*.env
+local/listeners.json
 !local/groups/*.env.sample
 !local/groups/*.env.*.sample
 local/config/
