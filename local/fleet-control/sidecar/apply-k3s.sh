@@ -3,7 +3,7 @@
 #
 # Called by reconciler.py when APPLY_BACKEND=k3s. The reconciler has already written
 # $GROUPS_DIR/<site>.env and $LISTENERS_JSON. This script moves the k3s side:
-#   1. Seed empty state/devices-<site>.yaml + alloy/device-join.yml so k3s mounts succeed
+#   1. Seed empty state/devices-<site>.yaml so k3s mounts succeed (Alloy is stock, OTLP only)
 #   2. deploy-ktranslate-golden.sh  (generate groups, poller/catalog/listener manifests, kubectl apply)
 #   3. enable-snmp-srl.sh + run-discovery.sh (COLLECTOR_RUNTIME=k3s, SKIP_RELOAD=1) for each SCAN site
 #   4. refresh-flow-dns.sh + deploy-ktranslate-golden.sh (updated mibs_enabled + catalog)
@@ -89,7 +89,6 @@ if [[ "$DRY" != "1" ]]; then
     fi
   done
   shopt -u nullglob
-  [[ -f "${LOCAL}/alloy/device-join.yml" ]] || printf '[]\n' > "${LOCAL}/alloy/device-join.yml"
 fi
 
 # 1. Generate and apply the golden manifests.
@@ -144,10 +143,6 @@ if (( ${#SCAN[@]} > 0 )) || [[ "${LISTENER_CHANGED:-0}" == "1" ]] || [[ -n "${CH
       # shellcheck disable=SC1091
       source <(sed 's/\r$//' "${LOCAL}/.env")
       set +a
-    fi
-
-    if [[ "${LAB_ALLOY_NETFLOW:-0}" == "1" || "${LAB_ALLOY_SNMP:-0}" == "1" ]]; then
-      python3 "${LOCAL}/scripts/render-device-join.py" || true
     fi
 
     bash "${LOCAL}/scripts/snmp-trap-config.sh"

@@ -29,7 +29,6 @@ for env_file in "${LOCAL}/groups"/*.env; do
   fi
 done
 shopt -u nullglob
-[[ -f "${LOCAL}/alloy/device-join.yml" ]] || printf '[]\n' > "${LOCAL}/alloy/device-join.yml"
 
 python3 "${LOCAL}/scripts/generate-k8s-telemetry.py"
 

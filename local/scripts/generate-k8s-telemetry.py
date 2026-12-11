@@ -114,7 +114,7 @@ def load_alloy_image() -> str:
                 val = line.split("=", 1)[1].strip()
                 if val:
                     return val
-    return "grafana/alloy:latest"
+    return "grafana/alloy:v1.22.1"
 
 
 def write_manifest(name: str, body: str, dry_run: bool) -> None:
@@ -613,20 +613,11 @@ data:
         cwd=LOCAL,
         check=True,
     )
+    # Alloy is stock (OTLP receive/export, host telemetry). The network fork is retired:
+    # SNMP, traps, syslog and flow are ktranslate. The render scripts below default to
+    # comment-only output; they stay so an operator on a fork image can still opt in.
     snmp_env = os.environ.copy()
-    # k3s: hostPath local/alloy → /snmp-sd for targets/SD files.
-    # prometheus.exporter.snmp config_file stays /etc/alloy/snmp-network.yml (image).
-    snmp_env.setdefault("ALLOY_SNMP_TARGETS_DIR", "/snmp-sd")
     snmp_env.setdefault("COLLECTOR_RUNTIME", "k3s")
-    subprocess.run(
-        [sys.executable, str(LOCAL / "scripts" / "render-device-join.py")],
-        cwd=LOCAL,
-        check=False,
-    )
-    device_join_path = LOCAL / "alloy" / "device-join.yml"
-    if not device_join_path.exists():
-        device_join_path.parent.mkdir(parents=True, exist_ok=True)
-        device_join_path.write_text("[]\n", encoding="utf-8")
     subprocess.run(
         ["bash", str(LOCAL / "scripts" / "render-alloy-netflow.sh")],
         cwd=LOCAL,

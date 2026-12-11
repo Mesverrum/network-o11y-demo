@@ -70,7 +70,7 @@ fi
 KTRANS_HOST="${KTRANS_HOST:-aws-colocated-lab}"
 LAB_TESTER_ID="${LAB_TESTER_ID:-aws-colocated-lab}"
 KTRANSLATE_IMAGE="${KTRANSLATE_IMAGE:-srl-local/ktranslate:oplog-fix}"
-ALLOY_IMAGE="${ALLOY_IMAGE:-grafana/alloy:latest}"
+ALLOY_IMAGE="${ALLOY_IMAGE:-grafana/alloy:v1.22.1}"
 SIDECAR_MANAGED="${SIDECAR_MANAGED:-1}"
 FLEET_BASE="${FLEET_BASE:-https://fleet-management-prod-028.grafana.net}"
 FLEET_INSTANCE_ID="${FLEET_INSTANCE_ID:-1544961}"

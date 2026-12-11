@@ -102,7 +102,7 @@ ACTIVE_K="${ACTIVE_K:-srl-local/ktranslate:oplog-fix}"
 ACTIVE_K="${ACTIVE_K#docker.io/}"
 
 ACTIVE_A="${ACTIVE_ALLOY_IMAGE:-$(read_env_val ALLOY_IMAGE "$ENV_FILE")}"
-ACTIVE_A="${ACTIVE_A:-grafana/alloy:latest}"
+ACTIVE_A="${ACTIVE_A:-grafana/alloy:v1.22.1}"
 ACTIVE_A="${ACTIVE_A#docker.io/}"
 
 FLEET_BASE="${FLEET_BASE:-https://fleet-management-prod-028.grafana.net}"

@@ -136,7 +136,7 @@ variable "ktranslate_image" {
 variable "alloy_image" {
   description = "Alloy image pinned in local/.env and sidecar.env"
   type        = string
-  default     = "grafana/alloy:latest"
+  default     = "grafana/alloy:v1.22.1"
 }
 
 variable "ecr_alloy_image" {

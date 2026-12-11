@@ -55,14 +55,14 @@ sinks=$((1 + ${#extra[@]}))
   cat <<'EOF'
 otelcol.exporter.otlphttp "grafana_cloud" {
   client {
-    endpoint = env("GC_OTLP_URL")
+    endpoint = sys.env("GC_OTLP_URL")
     auth     = otelcol.auth.basic.grafana_cloud.handler
   }
 }
 
 otelcol.auth.basic "grafana_cloud" {
-  username = env("GC_OTLP_ACCOUNT")
-  password = env("GC_OTLP_KEY")
+  username = sys.env("GC_OTLP_ACCOUNT")
+  password = sys.env("GC_OTLP_KEY")
 }
 EOF
 
@@ -71,14 +71,14 @@ EOF
 
 otelcol.exporter.otlphttp "grafana_cloud_${n}" {
   client {
-    endpoint = env("GC_OTLP_URL_${n}")
+    endpoint = sys.env("GC_OTLP_URL_${n}")
     auth     = otelcol.auth.basic.grafana_cloud_${n}.handler
   }
 }
 
 otelcol.auth.basic "grafana_cloud_${n}" {
-  username = env("GC_OTLP_ACCOUNT_${n}")
-  password = env("GC_OTLP_KEY_${n}")
+  username = sys.env("GC_OTLP_ACCOUNT_${n}")
+  password = sys.env("GC_OTLP_KEY_${n}")
 }
 EOF
   done

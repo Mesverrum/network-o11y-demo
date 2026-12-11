@@ -297,7 +297,7 @@ discovery.snmp "fabric" {
   state_path       = "/var/lib/alloy/data/snmp-discovery.state.json"
   config_path      = "/etc/alloy/snmp-discovery.yml"
   overrides_path   = "/etc/alloy/snmp-overrides.yml"
-  auths            = env("SNMP_AUTHS")
+  auths            = sys.env("SNMP_AUTHS")
   ping             = true
   misses           = 3
   tiers            = ${TIERS_ALLOY}

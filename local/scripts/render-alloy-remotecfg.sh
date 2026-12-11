@@ -55,7 +55,7 @@ remotecfg {
 
   basic_auth {
     username = "${FM_USER}"
-    password = env("GC_FM_TOKEN")
+    password = sys.env("GC_FM_TOKEN")
   }
 
   id             = "${FM_ID}"
@@ -66,7 +66,7 @@ remotecfg {
     "lab"       = "network-o11y-demo",
     "role"      = "network-snmp",
     "collector" = "alloy-fleet-lab",
-    "host"      = env("KTRANS_HOST"),
+    "host"      = sys.env("KTRANS_HOST"),
   }
 }
 EOF
