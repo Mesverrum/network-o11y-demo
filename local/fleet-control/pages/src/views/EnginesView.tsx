@@ -350,7 +350,7 @@ export function EnginesView({ collectors, engines, selectedCollector, onSelectCo
               <th style={{ padding: '7px 6px' }}>Status</th>
               <th style={{ padding: '7px 6px' }}>Active / Desired Image</th>
               <th style={{ padding: '7px 6px' }}>Site Sync</th>
-              <th style={{ padding: '7px 6px' }}>Last Heartbeat</th>
+              <th style={{ padding: '7px 6px' }}>Last Status Change</th>
               <th style={{ padding: '7px 6px', textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>

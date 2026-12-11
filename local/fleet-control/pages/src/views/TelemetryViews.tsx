@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { GrafanaPanel, grafana, useQuery } from '@grafana/pages';
-import { rowsFromFrames, type SiteSpec } from '../fleetModel';
+import { seriesCountFromFrames, type SiteSpec } from '../fleetModel';
 import type { NavTab } from './OverviewView';
 
 type Props = {
@@ -93,7 +93,7 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
   const chfHealth = useQuery('chf_health');
   const netEvents = useQuery('net_events');
 
-  const deviceRows = rowsFromFrames(snmpDevices.frames);
+  const deviceCount = seriesCountFromFrames(snmpDevices.frames);
 
   if (mode === 'devices') {
     return (
@@ -131,7 +131,7 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
           </div>
         </div>
 
-        {deviceRows.length === 0 && snmpDevices.state === 'done' && (
+        {deviceCount === 0 && snmpDevices.state === 'done' && (
           <div
             data-page-sources='["snmp_devices"]'
             style={{

@@ -389,7 +389,7 @@ export function OverviewView({ collectors, sites, listeners, engines, deviceSeri
           </div>
 
           <div data-page-sources='["collectors"]' style={cardStyle}>
-            <h2 style={{ margin: '0 0 8px', fontSize: 15 }}>Engine Heartbeats</h2>
+            <h2 style={{ margin: '0 0 8px', fontSize: 15 }}>Engine Last Status Change</h2>
             <div style={{ display: 'grid', gap: 6, fontSize: 12 }}>
               {collectors.map((c) => (
                 <div

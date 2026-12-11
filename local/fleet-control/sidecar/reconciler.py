@@ -822,6 +822,11 @@ def main():
         raise SystemExit("APPLY_BACKEND=k3s needs K3S_APPLY_SCRIPT pointing at apply-k3s.sh")
     if APPLY_BACKEND == "render" and APPLY_COMMAND:
         log("warning", note="APPLY_COMMAND set but APPLY_BACKEND=render; nothing will be applied")
+    if BASE_ATTRS.get("role") != "ktrans-sidecar":
+        raise SystemExit(
+            'COLLECTOR_ATTRIBUTES must include "role":"ktrans-sidecar"; without it Fleet keeps an '
+            "unmatched collector record that no pipeline targets"
+        )
 
     current_attrs = dict(BASE_ATTRS)
     current_attrs["sidecar_version"] = SIDECAR_VERSION

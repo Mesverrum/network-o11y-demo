@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TimeRangePicker, useQuery, useTimeRange, useUrlState } from '@grafana/pages';
-import { parseCollectors, parsePipelines, rowsFromFrames } from './fleetModel';
+import { parseCollectors, parsePipelines, seriesCountFromFrames } from './fleetModel';
 import { EnginesView } from './views/EnginesView';
 import { OverviewView, type NavTab } from './views/OverviewView';
 import { SitesView } from './views/SitesView';
@@ -46,7 +46,7 @@ export function App() {
 
   const collectors = parseCollectors(collectorsRes.frames);
   const { sites, listeners, engines } = parsePipelines(pipelinesRes.frames);
-  const deviceCount = rowsFromFrames(snmpDevicesRes.frames).length;
+  const deviceCount = seriesCountFromFrames(snmpDevicesRes.frames);
 
   function navigate(nextTab: NavTab, extra?: { site?: string; collector?: string }) {
     setTabRaw(nextTab);

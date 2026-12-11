@@ -124,6 +124,12 @@ export function rowsFromFrames(frames: FrameLike[]): Array<Record<string, unknow
   return rows;
 }
 
+/** Prometheus instant queries return one frame per series; a table-format result is one frame of rows. */
+export function seriesCountFromFrames(frames: FrameLike[]): number {
+  if (frames.length > 1) return frames.length;
+  return frames[0]?.fields[0]?.values.length ?? 0;
+}
+
 function safeJson<T>(raw: unknown, fallback: T): T {
   if (typeof raw !== 'string' || !raw.trim()) return fallback;
   try {
@@ -313,12 +319,13 @@ export function parseListenerPipeline(p: PipelineSummary): ListenerSpec | null {
 export function parseEnginePipeline(p: PipelineSummary): EnginePolicy | null {
   const m = p.contents.match(/\/\*\s*sidecar_engine\s*\n([\s\S]*?)\*\//);
   if (!m) return null;
+  // fleet_ctl writes `engine: {ring: default, ...}` (flow mapping); this page writes block style.
   const kv: Record<string, string> = {};
-  for (const raw of m[1].split(/\r?\n/)) {
-    const propMatch = raw.match(/^\s{2}([a-zA-Z0-9_]+):\s*(.*)$/);
-    if (propMatch) {
-      kv[propMatch[1]] = propMatch[2].trim();
-    }
+  const propRe = /(?:^|[\s{,])([a-zA-Z0-9_]+):[ \t]*('[^']*'|"[^"]*"|[^,{}\n]*)/g;
+  for (const match of m[1].matchAll(propRe)) {
+    const val = match[2].trim();
+    if (match[1] === 'engine' || val === '') continue;
+    kv[match[1]] = val;
   }
   const ring = unquoteYaml(kv.ring ?? 'default') === 'canary' ? 'canary' : 'default';
   return {
