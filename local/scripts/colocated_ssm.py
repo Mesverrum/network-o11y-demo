@@ -28,6 +28,7 @@ DEFAULT_REF = os.environ.get("COLOCATED_GIT_REF", "main")
 
 # Units shipped in the repo and installed verbatim into /etc/systemd/system.
 REPO_UNITS = [
+    "ktrans-sidecar.service",
     "fault-rotation.service",
     "lab-fault-webhook.service",
     "lab-journal-otlp.service",
