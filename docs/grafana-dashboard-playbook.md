@@ -334,8 +334,8 @@ Live export: `local/.dash-payloads/marcnetterfield-live/ktranslate-device-summar
 | Events | **Syslog/trap volume over time**, trap breakdown, syslog stream |
 
 ```bash
-python3 local/scripts/provision-network-alerts.py          # create/update 12 rules
-python3 local/scripts/provision-network-alerts.py --dry-run
+python3 local/scripts/provision-network-alerts.py --context networko11ydev --folder fxgv9q            # create/update 12 rules
+python3 local/scripts/provision-network-alerts.py --context networko11ydev --folder fxgv9q --dry-run
 make -C local network-alerts
 python3 local/scripts/patch-device-summary-tabs.py          # tabs + ALERTS panels
 python3 local/scripts/patch-device-summary-tabs.py --dry-run
@@ -344,16 +344,16 @@ python3 local/scripts/snmp-walk-srl-memory.py               # verify memory OIDs
 python3 local/scripts/_map-device-summary-layout.py       # tab/row inventory
 ```
 
-### Network alert rules (`network-lab` folder)
+### Network alert rules (folder `fxgv9q` on networko11ydev)
 
 Provisioned by `local/scripts/provision-network-alerts.py` into rule group **Network Lab / ktranslate**.
 All rules carry `category=network` and `source=ktranslate` for dashboard filtering.
 
 **Do not use Classic Condition** on per-device rules. Classic Condition flattens every matching
-series into one instance and drops query labels, so `{{ $labels.device_name }}` in the summary
+series into one instance and drops query labels, so `{{ $labels.snmp_target }}` in the summary
 never appears on the firing alert. Use **Reduce (Last, dropNN) → Threshold**, with Threshold as
 the alert condition. Fleet-wide rules (SNMP collector heartbeat, elevated trap rate) have no
-`device_name` by design.
+`snmp_target` by design.
 
 | Rule | Severity | `for` | Domain |
 |------|----------|-------|--------|
@@ -391,7 +391,7 @@ Generate: `make -C local traps` / `events-loop`.
 
 **Fleet breakdown:** `snmp_group`, `tags_kentik_model` from `ifOperStatus` (no `provider` or poller `service_name` label on SNMP series after alignment).
 
-**Grafana alerts:** `python3 local/scripts/provision-network-alerts.py` — 12 rules in folder `network-lab`,
+**Grafana alerts:** `python3 local/scripts/provision-network-alerts.py` — 12 rules in folder `fxgv9q` (networko11ydev),
 group `Network Lab / ktranslate`, label `category=network`. Dashboard uses `ALERTS{alertstate="firing",category="network"}`.
 
 Drill-down links target **04. Network Device Details** (`ktranslate-device-details`, `var-instance`).

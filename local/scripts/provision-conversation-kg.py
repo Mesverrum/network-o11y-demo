@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Provision conversation recording rules + Knowledge Graph entities.
 
-Projects Alloy-native flow into a 4-tuple conversation metric that drops
-ephemeral source ports and collector noise, then defines Endpoint /
-NetworkDevice entities so lab clients relate to SRL gear.
+Projects ktranslate flow rollups (network_io_by_flow_bytes) into a 4-tuple
+conversation metric that drops ephemeral source ports and collector noise, then
+defines Endpoint / NetworkDevice entities so lab clients relate to SRL gear.
 Endpoint is a placeholder type (not Grafana Host Monitoring / node_exporter Host).
-SNMP identity is snmp_CPU / snmp_if* — not kentik_snmp_*.
+
+Sources use the post-Alloy names (snmp_target, ifName, ifAlias, ifAdminStatus,
+ifOperStatus, snmp_CPU). The recording rules still EMIT device_name and
+if_interface_name, because those are the Knowledge Graph entity property names
+in model-rules; changing them would change entity identity. The rename happens
+in one place, _kg_labels().
 
 Usage:
   python3 local/scripts/provision-conversation-kg.py --dry-run
@@ -13,12 +18,16 @@ Usage:
   python3 local/scripts/provision-conversation-kg.py --verify --wait 90
   python3 local/scripts/provision-conversation-kg.py --kg-only
   python3 local/scripts/provision-conversation-kg.py --delete
+  python3 local/scripts/provision-conversation-kg.py --context networko11ydev --skip-kg
+    (writes the recording rules with gcx auth instead of GRAFANA_URL/TOKEN)
 """
 from __future__ import annotations
 
 import argparse
 import json
 import ssl
+import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -42,12 +51,12 @@ COLLECTOR_PORTS = (
     "161|162|1620|11620|1514|1515|9995|19995|2055|6343|6344"
 )
 CLIENT_NAMES = ("client1", "client2", "client-br1", "client-br2")
-# Alloy reverse-DNS often wins with EC2 PTRs; map EVPN clients back to catalog names.
+# Reverse DNS can still return EC2 PTRs; map EVPN clients back to catalog names.
 FLOW_PTR = (
     ("ip-172-17-0-1.*", "client1"),
     ("ip-172-17-0-2.*", "client2"),
 )
-FLOW = 'integration="alloy-netflow"'
+FLOW = 'integration="ktranslate-netflow"'
 NOISE = f'network_peer_port!~"^({COLLECTOR_PORTS})$"'
 
 # EVPN access attach: clients sit on leaf ethernet-1/1 (join-app overlay).
@@ -80,7 +89,7 @@ IFACE_LINKS = (
     ("spine1", "ethernet-1/4", "leaf-br2", "ethernet-1/49"),
 )
 # Physical ethernet only — skip mgmt/system and .0 subinterfaces.
-PHYS_ETH = 'if_interface_name=~"^ethernet-[0-9]+/[0-9]+$"'
+PHYS_ETH = 'ifName=~"^ethernet-[0-9]+/[0-9]+$"'
 
 
 def load_env() -> dict[str, str]:
@@ -126,10 +135,13 @@ def _canon_flow_hosts(inner: str) -> str:
     return out
 
 
-def _alloy_flow_increase() -> str:
-    # Alloy netflow is a cumulative Sum — increase(), not ktranslate * 8 / 60.
+def _flow_5m() -> str:
+    # ktranslate flow rollups are 60s delta gauges: sum_over_time gives bytes in 5m,
+    # never rate(). Both clients export the same flow, so take max across exporters
+    # (device_name) before callers sum, or every conversation counts twice.
     return _canon_flow_hosts(
-        f"increase(alloy_network_io_by_flow_bytes{{{FLOW}, {NOISE}}}[5m])"
+        "max by (src_host, dst_host, network_peer_port, network_transport, network_local_port) ("
+        f"sum_over_time(network_io_by_flow_bytes{{{FLOW}, {NOISE}}}[5m]))"
     )
 
 
@@ -155,7 +167,7 @@ def _conversation_bytes() -> str:
     return _only_client_pair(
         f"""
 sum by (src_host, dst_host, network_peer_port, network_transport) (
-  {_alloy_flow_increase()}
+  {_flow_5m()}
 )
 """.strip()
     )
@@ -165,14 +177,14 @@ def _host_pair() -> str:
     return _only_client_pair(
         f"""
 sum by (src_host, dst_host) (
-  {_alloy_flow_increase()}
+  {_flow_5m()}
 )
 """.strip()
     )
 
 
 def _host_info() -> str:
-    flow = _alloy_flow_increase()
+    flow = _flow_5m()
     return f"""
 count by (host) (
   (
@@ -195,10 +207,21 @@ count by (host) (
 """.strip()
 
 
+def _kg_labels(expr: str) -> str:
+    """Map stock SNMP labels onto the KG entity property names."""
+    return (
+        'label_replace(label_replace('
+        f'{expr}, "device_name", "$1", "snmp_target", "(.+)"), '
+        '"if_interface_name", "$1", "ifName", "(.+)")'
+    )
+
+
 def _device_info() -> str:
-    return """
-count by (device_name) (snmp_CPU)
-""".strip()
+    return (
+        "count by (device_name) ("
+        + _kg_labels('snmp_CPU{collector="ktranslate"}')
+        + ")"
+    )
 
 
 def _attached() -> str:
@@ -227,12 +250,15 @@ def _iface_access() -> str:
 
 
 def _iface_wan() -> str:
-    # if_Alias lives on the cold walk (snmp_ifAdminStatus / packet counters).
+    # ifAlias carries the WAN label set on the device.
+    inner = _kg_labels(
+        f'ifAdminStatus{{collector="ktranslate", ifAlias=~".*WAN.*", {PHYS_ETH}}}\n'
+        '    and on (snmp_target) snmp_CPU{collector="ktranslate"}'
+    )
     return f"""
 label_replace(
   count by (device_name, if_interface_name) (
-    snmp_ifAdminStatus{{if_Alias=~".*WAN.*", {PHYS_ETH}}}
-    and on (device_name) snmp_CPU
+    {inner}
   ),
   "iface_role", "wan", "", ""
 )
@@ -241,17 +267,20 @@ label_replace(
 
 def _iface_fault() -> str:
     # IF-MIB enums: 1=up, 2=down. Unused ports stay off the graph until they flap.
-    return f"""
-label_replace(
-  count by (device_name, if_interface_name) (
-    (
-      max by (device_name, if_interface_name) (snmp_ifAdminStatus{{{PHYS_ETH}}}) == 1
+    inner = _kg_labels(
+        f"""(
+      max by (snmp_target, ifName) (ifAdminStatus{{collector="ktranslate", {PHYS_ETH}}}) == 1
     )
     and
     (
-      max by (device_name, if_interface_name) (snmp_ifOperStatus{{{PHYS_ETH}}}) == 2
+      max by (snmp_target, ifName) (ifOperStatus{{collector="ktranslate", {PHYS_ETH}}}) == 2
     )
-    and on (device_name) snmp_CPU
+    and on (snmp_target) snmp_CPU{{collector="ktranslate"}}"""
+    )
+    return f"""
+label_replace(
+  count by (device_name, if_interface_name) (
+    {inner}
   ),
   "iface_role", "fault", "", ""
 )
@@ -899,6 +928,8 @@ def http_json(
     body: Any | None = None,
     extra_headers: dict[str, str] | None = None,
 ) -> tuple[int, Any]:
+    if env.get("GCX_CONTEXT"):
+        return gcx_json(env["GCX_CONTEXT"], method, path, body)
     base = env["GRAFANA_URL"].rstrip("/")
     data = None if body is None else json.dumps(body).encode()
     headers = {
@@ -921,6 +952,36 @@ def http_json(
         except Exception:
             payload = {"raw": raw[:4000]}
         return exc.code, payload
+
+
+def gcx_json(ctx: str, method: str, path: str, body: Any | None) -> tuple[int, Any]:
+    """Call the stack through ``gcx api`` so the saved gcx auth is used."""
+    cmd = [
+        "gcx", "--context", ctx, "api", path, "-X", method, "-o", "json",
+        "-H", "X-Disable-Provenance: true",
+    ]
+    tmp = None
+    if body is not None:
+        fd, name = tempfile.mkstemp(suffix=".json")
+        tmp = Path(name)
+        with open(fd, "w", encoding="utf-8") as fh:
+            json.dump(body, fh)
+        cmd += ["-d", f"@{name}"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    finally:
+        if tmp:
+            tmp.unlink(missing_ok=True)
+    lines = [ln for ln in proc.stdout.splitlines() if not ln.startswith('{"class":"hint"')]
+    raw = "\n".join(lines).strip()
+    try:
+        payload = json.loads(raw) if raw else None
+    except json.JSONDecodeError:
+        payload = {"raw": raw[:4000], "stderr": proc.stderr[:2000]}
+    if proc.returncode == 0:
+        return 200, payload
+    text = json.dumps(payload) if payload is not None else proc.stderr
+    return (404 if "404" in text[:400] else 500), payload or {"stderr": proc.stderr[:2000]}
 
 
 def group_path(name: str, folder: str = FOLDER_UID) -> str:
@@ -1066,13 +1127,27 @@ def provision_rules(env: dict[str, str], *, dry_run: bool, folder: str) -> None:
         "interval": INTERVAL_SEC,
         "rules": [grafana_rule(s) for s in specs],
     }
-    status, out = http_json(env, "PUT", group_path(RULE_GROUP, folder), body)
-    if status == 404:
-        status, out = http_json(
-            env, "POST", f"/api/v1/provisioning/folder/{folder}/rule-groups", body
-        )
-    if not (200 <= int(status) < 300):
-        raise RuntimeError(f"PUT/POST {RULE_GROUP} -> {status}: {out}")
+    if env.get("GCX_CONTEXT"):
+        # gcx api rewrites the %2F in the group name, so write each rule by uid.
+        for rule in body["rules"]:
+            full = {**rule, "folderUID": folder, "ruleGroup": RULE_GROUP}
+            status, _ = http_json(env, "GET", f"/api/v1/provisioning/alert-rules/{rule['uid']}")
+            if status == 200:
+                status, out = http_json(
+                    env, "PUT", f"/api/v1/provisioning/alert-rules/{rule['uid']}", full
+                )
+            else:
+                status, out = http_json(env, "POST", "/api/v1/provisioning/alert-rules", full)
+            if not (200 <= int(status) < 300):
+                raise RuntimeError(f"write rule {rule['uid']} -> {status}: {out}")
+    else:
+        status, out = http_json(env, "PUT", group_path(RULE_GROUP, folder), body)
+        if status == 404:
+            status, out = http_json(
+                env, "POST", f"/api/v1/provisioning/folder/{folder}/rule-groups", body
+            )
+        if not (200 <= int(status) < 300):
+            raise RuntimeError(f"PUT/POST {RULE_GROUP} -> {status}: {out}")
     print(f"Provisioned {len(specs)} rules in {folder} / {RULE_GROUP} ({INTERVAL_SEC}s)")
     for spec in specs:
         print(f"  - {spec['record']}")
@@ -1135,6 +1210,7 @@ def main() -> int:
     ap.add_argument("--wait", type=int, default=0)
     ap.add_argument("--wait-kg", type=int, default=120)
     ap.add_argument("--folder", default=FOLDER_UID)
+    ap.add_argument("--context", help="gcx context to write through (recording rules only; use with --skip-kg)")
     ap.add_argument(
         "--stack2",
         action="store_true",
@@ -1151,12 +1227,15 @@ def main() -> int:
         return 0
 
     env = load_env()
+    if args.context:
+        env["GCX_CONTEXT"] = args.context
+        env.setdefault("GRAFANA_URL", f"https://{args.context}.grafana.net")
     if args.stack2:
         env["GRAFANA_URL"] = env.get("GRAFANA_URL_2") or ""
         env["GRAFANA_TOKEN"] = env.get("GRAFANA_TOKEN_2") or ""
-    if not env.get("GRAFANA_URL") or not env.get("GRAFANA_TOKEN"):
-        raise SystemExit("Set GRAFANA_URL and GRAFANA_TOKEN in local/.env")
-    print(f"stack {urllib.parse.urlparse(env['GRAFANA_URL']).netloc}")
+    if not args.context and (not env.get("GRAFANA_URL") or not env.get("GRAFANA_TOKEN")):
+        raise SystemExit("Set GRAFANA_URL and GRAFANA_TOKEN in local/.env, or pass --context")
+    print(f"stack {args.context or urllib.parse.urlparse(env['GRAFANA_URL']).netloc}")
 
     if args.delete:
         if args.dry_run:

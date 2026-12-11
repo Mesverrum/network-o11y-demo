@@ -415,12 +415,10 @@ wan-ifalias: ## Set WAN interface descriptions (ifAlias) on spine/leaves
 	python3 $(ROOT)scripts/apply-wan-ifalias.py
 
 .PHONY: network-alerts
-network-alerts: ## Provision Grafana network alert rules (ktranslate group)
-	python3 $(ROOT)scripts/provision-network-alerts.py
-
-.PHONY: alloy-network-alerts
-alloy-network-alerts: ## Provision parallel Alloy SNMP/flow alert rules (does not replace ktranslate)
-	python3 $(ROOT)scripts/provision-network-alerts.py --alloy
+ALERT_CONTEXT ?= networko11ydev
+ALERT_FOLDER ?= fxgv9q
+network-alerts: ## Provision Grafana network alert rules (ktranslate group) through gcx
+	python3 $(ROOT)scripts/provision-network-alerts.py --context $(ALERT_CONTEXT) --folder $(ALERT_FOLDER)
 
 .PHONY: alloy-snmp-recording-rules
 alloy-snmp-recording-rules: ## Provision Alloy SNMP composite recording rules (colon names, Grafana-managed)

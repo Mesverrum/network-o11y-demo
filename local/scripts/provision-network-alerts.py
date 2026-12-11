@@ -1,24 +1,31 @@
 #!/usr/bin/env python3
-"""Provision standard network-centric Grafana alert rules.
+"""Provision standard network-centric Grafana alert rules for the ktranslate path.
 
-ktranslate group: ``Network Lab / ktranslate`` (kentik_snmp_* / CHF).
-Alloy group:      ``Network Lab / alloy`` (snmp_* / recording rules / Loki traps).
+Series come through Alloy (config.alloy.sample), so they carry the stock names:
+``ifOperStatus``, ``ifInErrors``, ``snmp_CPU``, ``snmp_MemoryUtilization``, and
+labels ``snmp_target`` / ``snmp_group`` / ``ifName``. Ping and flow series are
+not renamed (``device_name``) and CHF uses ``service_name``.
 
-Per-device rules use Reduce (last, dropNN) + Threshold — not Classic Condition.
+Per-device rules use Reduce (last, dropNN) + Threshold, not Classic Condition.
 Classic Condition collapses every matching series into one instance and drops
-query labels (``device_name``, ``if_interface_name``, ``peer_as``, …).
+query labels (``snmp_target``, ``ifName``, ``peer_as``, ...).
 
-Usage:
-  python3 local/scripts/provision-network-alerts.py --dry-run
-  python3 local/scripts/provision-network-alerts.py
-  python3 local/scripts/provision-network-alerts.py --alloy
-  python3 local/scripts/provision-network-alerts.py --delete --alloy
+The Alloy network fork was retired on 2026-12-11. Its parallel rule group
+(``Network Lab / alloy``) and ``--alloy`` flag are gone.
+
+Usage (stack is chosen by gcx context, writes go through ``gcx api``):
+  python3 local/scripts/provision-network-alerts.py --context networko11ydev --folder fxgv9q --dry-run
+  python3 local/scripts/provision-network-alerts.py --context networko11ydev --folder fxgv9q
+  python3 local/scripts/provision-network-alerts.py --context networko11ydev --folder fxgv9q --delete
+Without --context the legacy GRAFANA_URL / GRAFANA_TOKEN in local/.env are used.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import subprocess
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,18 +34,13 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES_JSON = ROOT / "fixtures" / "network-alert-rules.json"
-RULES_JSON_ALLOY = ROOT / "fixtures" / "alloy-network-alert-rules.json"
 FOLDER_UID = "network-lab"
 RULE_GROUP = "Network Lab / ktranslate"
-RULE_GROUP_ALLOY = "Network Lab / alloy"
 PROM_DS = "grafanacloud-prom"
 LOKI_DS = "grafanacloud-logs"
 ORG_ID = 1
 DASH_UID = "ktranslate-device-summary"
 DETAIL_UID = "ktranslate-device-details"
-DASH_UID_ALLOY = "alloy-flow-summary"
-DETAIL_UID_ALLOY = "alloy-device-details"
-JOB = 'job="alloy-snmp"'
 
 
 def load_env() -> dict[str, str]:
@@ -304,7 +306,7 @@ def rule_definitions(grafana_url: str = "") -> list[dict[str, Any]]:
         },
         {
             "title": "High chassis temperature",
-            "expr": 'max by(snmp_target) (snmp_tmnxHwTemperature{collector="ktranslate"}) > 75',
+            "expr": 'max by(snmp_target) (snmp_Temperature{collector="ktranslate"}) > 75',
             "for": "10m",
             "severity": "warning",
             "summary": "High temperature on {{ $labels.snmp_target }}",
@@ -346,207 +348,15 @@ def rule_definitions(grafana_url: str = "") -> list[dict[str, Any]]:
     return rules
 
 
-def alloy_rule_definitions(grafana_url: str = "") -> list[dict[str, Any]]:
-    """Parallel of the ktranslate group on Alloy scrape / recording-rule names.
-
-    Enums are numeric on this path (snmp_exporter gauge + enum_values in YAML,
-    no string label on the live series). TIMOS: BGP established=6, ifOper=2 down,
-    ifAdmin=1 up, fan in-service=2, PSU failed/oos/degraded=4/5/6, FRU
-    outOfService/diagnosing/failed/resetPending=3/4/5/14.
-    """
-    iface_err_rate = (
-        "sum by(device_name, if_interface_name) ("
-        "if:snmp_ifInErrors:rate5m + if:snmp_ifOutErrors:rate5m)"
-    )
-    oper_down = (
-        f'(snmp_ifOperStatus{{{JOB}}} == 2) and on(device_name, ifIndex, if_interface_name) '
-        f'(snmp_ifAdminStatus{{{JOB}}} == 1)'
-    )
-    specs = [
-        {
-            "uid": "na-bgp-session-not-established",
-            "title": "Alloy: BGP session not established",
-            "expr": f"snmp_tBgpPeerNgConnState{{{JOB}}} != 6",
-            "for": "5m",
-            "severity": "warning",
-            "summary": "BGP peer {{ $labels.device_name }} group {{ $labels.peer_group }} AS {{ $labels.peer_as }} is not established",
-            "description": "Alloy snmp_tBgpPeerNgConnState != 6 (TIMOS established) for 5 minutes.",
-            "labels": {"domain": "routing"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-snmp-polling-unhealthy",
-            "title": "Alloy: SNMP polling unhealthy",
-            "expr": f'max by(device_name) (up{{{JOB},snmp_tier="hot"}} == 0)',
-            "for": "10m",
-            "severity": "critical",
-            "summary": "Alloy SNMP hot scrape down on {{ $labels.device_name }}",
-            "description": "Alloy SNMP hot-tier up is 0 for 10 minutes. Replaces ktranslate PollingHealth.",
-            "labels": {"domain": "collection"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-interface-admin-up-oper-down",
-            "title": "Alloy: Interface admin-up oper-down",
-            "expr": oper_down,
-            "for": "5m",
-            "severity": "warning",
-            "summary": "Interface {{ $labels.if_interface_name }} on {{ $labels.device_name }} is oper-down",
-            "description": "Admin-up (ifAdminStatus=1) interface has been oper-down (ifOperStatus=2) for 5 minutes.",
-            "labels": {"domain": "interfaces"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-high-interface-error-rate",
-            "title": "Alloy: High interface error rate",
-            "expr": f"{iface_err_rate} > 5",
-            "for": "10m",
-            "severity": "warning",
-            "summary": "High errors on {{ $labels.device_name }} {{ $labels.if_interface_name }}",
-            "description": "Combined in+out error rate exceeds 5/s (Alloy recording rules if:snmp_if*Errors:rate5m).",
-            "labels": {"domain": "interfaces"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-high-device-cpu",
-            "title": "Alloy: High device CPU",
-            "expr": f"max by(device_name) (snmp_CPU{{{JOB}}}) > 85",
-            "for": "15m",
-            "severity": "warning",
-            "summary": "CPU above 85% on {{ $labels.device_name }}",
-            "description": "Device snmp_CPU has been above 85% for 15 minutes.",
-            "labels": {"domain": "resources"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-high-device-memory",
-            "title": "Alloy: High device memory",
-            "expr": "max by(device_name) (device:snmp_MemoryUtilization:percent) > 90",
-            "for": "15m",
-            "severity": "warning",
-            "summary": "Memory above 90% on {{ $labels.device_name }}",
-            "description": "Memory utilization from Alloy recording rule device:snmp_MemoryUtilization:percent.",
-            "labels": {"domain": "resources"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-chassis-fan-not-in-service",
-            "title": "Alloy: Chassis fan not in service",
-            "expr": f"snmp_tmnxPhysChassisFanOperStatus{{{JOB}}} != 2",
-            "for": "2m",
-            "severity": "critical",
-            "summary": "Fan issue on {{ $labels.device_name }}",
-            "description": "snmp_tmnxPhysChassisFanOperStatus is not 2 (deviceStateInService).",
-            "labels": {"domain": "hardware"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-power-supply-failed-or-degraded",
-            "title": "Alloy: Power supply failed or degraded",
-            "expr": (
-                f"(snmp_tmnxPhysChassisPMOutputStatus{{{JOB}}} == 4) or "
-                f"(snmp_tmnxPhysChassisPMOutputStatus{{{JOB}}} == 5) or "
-                f"(snmp_tmnxPhysChassisPMOutputStatus{{{JOB}}} == 6)"
-            ),
-            "for": "2m",
-            "severity": "critical",
-            "summary": "PSU issue on {{ $labels.device_name }}",
-            "description": "Power supply output status is failed (4), out of service (5), or degraded (6).",
-            "labels": {"domain": "hardware"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-hardware-fru-not-in-service",
-            "title": "Alloy: Hardware FRU not in service",
-            "expr": (
-                f"(snmp_tmnxHwOperState{{{JOB}}} == 3) or "
-                f"(snmp_tmnxHwOperState{{{JOB}}} == 4) or "
-                f"(snmp_tmnxHwOperState{{{JOB}}} == 5) or "
-                f"(snmp_tmnxHwOperState{{{JOB}}} == 14)"
-            ),
-            "for": "5m",
-            "severity": "critical",
-            "summary": "FRU {{ $labels.hw_name }} on {{ $labels.device_name }} is not in service",
-            "description": "tmnxHwOperState is outOfService (3), diagnosing (4), failed (5), or resetPending (14).",
-            "labels": {"domain": "hardware"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-high-chassis-temperature",
-            "title": "Alloy: High chassis temperature",
-            "expr": (
-                f"max by(device_name) ("
-                f"snmp_Temperature{{{JOB}}} or snmp_tmnxHwTemperature{{{JOB}}}"
-                f") > 75"
-            ),
-            "for": "10m",
-            "severity": "warning",
-            "summary": "High temperature on {{ $labels.device_name }}",
-            "description": "Max chassis/sensor temperature exceeds 75°C for 10 minutes.",
-            "labels": {"domain": "hardware"},
-            "per_device": True,
-        },
-        {
-            "uid": "na-snmp-collector-heartbeat-missing",
-            "title": "Alloy: SNMP collector heartbeat missing",
-            "expr": (
-                f'(count(count by(device_name) (snmp_CPU{{{JOB}}})) or on() vector(0)) < 1'
-            ),
-            "for": "5m",
-            "severity": "critical",
-            "summary": "No Alloy SNMP device heartbeats (snmp_CPU) detected",
-            "description": "Fleet has zero snmp_CPU series for job=alloy-snmp for 5 minutes.",
-            "labels": {"domain": "collection"},
-            "noDataState": "OK",
-        },
-        {
-            "uid": "na-elevated-snmp-trap-rate",
-            "title": "Alloy: Elevated SNMP trap rate",
-            "expr": (
-                'sum(count_over_time({service_name="alloy-snmptrap"}[5m])) / 300 > 0.5'
-            ),
-            "datasource": "loki",
-            "for": "5m",
-            "severity": "info",
-            "summary": "Elevated SNMP trap rate on Alloy otelcol.receiver.snmptrap",
-            "description": "Trap log rate exceeds 0.5/s for 5 minutes ({service_name=alloy-snmptrap}).",
-            "labels": {"domain": "events"},
-        },
-        {
-            "uid": "na-netflow-heartbeat-missing",
-            "title": "Alloy: NetFlow heartbeat missing",
-            "expr": (
-                '(count(alloy_network_io_by_flow_bytes{integration="alloy-netflow"}) '
-                "or on() vector(0)) < 1"
-            ),
-            "for": "5m",
-            "severity": "warning",
-            "summary": "No Alloy-native NetFlow series detected",
-            "description": "Fleet has zero alloy_network_io_by_flow_bytes{integration=alloy-netflow} for 5 minutes.",
-            "labels": {"domain": "collection"},
-            "noDataState": "OK",
-        },
-    ]
-    rules: list[dict[str, Any]] = []
-    for spec in specs:
-        rules.append(
-            build_rule(
-                spec,
-                grafana_url=grafana_url,
-                source="alloy",
-                dash_uid=DASH_UID_ALLOY,
-                detail_uid=DETAIL_UID_ALLOY,
-            )
-        )
-    return rules
-
-
 def http_json(
     env: dict[str, str],
     method: str,
     path: str,
     body: Any | None = None,
 ) -> tuple[int, Any]:
+    ctx = env.get("GCX_CONTEXT")
+    if ctx:
+        return gcx_json(ctx, method, path, body)
     base = env["GRAFANA_URL"].rstrip("/")
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(
@@ -572,109 +382,124 @@ def http_json(
         return exc.code, payload
 
 
-def export_rules(path: Path, *, grafana_url: str = "", alloy: bool = False) -> None:
+def gcx_json(ctx: str, method: str, path: str, body: Any | None) -> tuple[int, Any]:
+    """Call the stack through ``gcx api`` so the saved gcx auth is used."""
+    cmd = ["gcx", "--context", ctx, "api", path, "-X", method, "-o", "json"]
+    tmp = None
+    if body is not None:
+        fd, name = tempfile.mkstemp(suffix=".json")
+        tmp = Path(name)
+        with open(fd, "w", encoding="utf-8") as fh:
+            json.dump(body, fh)
+        cmd += ["-d", f"@{name}"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    finally:
+        if tmp:
+            tmp.unlink(missing_ok=True)
+    lines = [ln for ln in proc.stdout.splitlines() if not ln.startswith('{"class":"hint"')]
+    raw = "\n".join(lines).strip()
+    try:
+        payload = json.loads(raw) if raw else None
+    except json.JSONDecodeError:
+        payload = {"raw": raw[:4000], "stderr": proc.stderr[:2000]}
+    if proc.returncode == 0:
+        return 200, payload
+    text = json.dumps(payload) if payload is not None else proc.stderr
+    code = 404 if "404" in text[:400] else 500
+    return code, payload or {"stderr": proc.stderr[:2000]}
+
+
+def export_rules(path: Path, *, grafana_url: str = "") -> None:
     payload = {
         "folderUID": FOLDER_UID,
-        "ruleGroup": RULE_GROUP_ALLOY if alloy else RULE_GROUP,
+        "ruleGroup": RULE_GROUP,
         "interval": "1m",
-        "rules": (
-            alloy_rule_definitions(grafana_url)
-            if alloy
-            else rule_definitions(grafana_url)
-        ),
+        "rules": rule_definitions(grafana_url),
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
-def provision(
-    env: dict[str, str],
-    *,
-    dry_run: bool = False,
-    alloy: bool = False,
-) -> None:
-    grafana_url = env["GRAFANA_URL"]
-    group = RULE_GROUP_ALLOY if alloy else RULE_GROUP
-    rules = alloy_rule_definitions(grafana_url) if alloy else rule_definitions(grafana_url)
-    export_rules(
-        RULES_JSON_ALLOY if alloy else RULES_JSON,
-        grafana_url=grafana_url,
-        alloy=alloy,
-    )
-    body = {
-        "title": group,
-        "interval": 60,
-        "rules": rules,
-    }
-    path = f"/api/v1/provisioning/folder/{FOLDER_UID}/rule-groups/{urllib.parse.quote(group, safe='')}"
+def group_path() -> str:
+    return f"/api/v1/provisioning/folder/{FOLDER_UID}/rule-groups/{urllib.parse.quote(RULE_GROUP, safe='')}"
+
+
+def provision(env: dict[str, str], *, dry_run: bool = False) -> None:
+    grafana_url = env.get("GRAFANA_URL", "")
+    rules = rule_definitions(grafana_url)
+    body = {"title": RULE_GROUP, "interval": 60, "rules": rules}
     if dry_run:
-        print(f"dry-run: would PUT {path} with {len(rules)} rules")
+        print(f"dry-run: would PUT {group_path()} with {len(rules)} rules")
         for rule in rules:
             print(f"  - {rule['uid']}: {rule['title']} [{rule['labels']['severity']}]")
-        print(f"Wrote {RULES_JSON_ALLOY if alloy else RULES_JSON}")
         return
 
-    status, out = http_json(env, "PUT", path, body)
-    if not (200 <= int(status) < 300):
-        raise RuntimeError(f"PUT rule group -> {status}: {out}")
-    print(f"Provisioned {len(rules)} rules in folder {FOLDER_UID} / {group}")
+    if env.get("GCX_CONTEXT"):
+        # gcx api rewrites the %2F in the group name, so the group endpoint 404s.
+        # Write each rule by uid instead; the group is created from ruleGroup + folderUID.
+        for rule in rules:
+            full = {**rule, "folderUID": FOLDER_UID, "ruleGroup": RULE_GROUP, "orgID": ORG_ID}
+            status, _ = http_json(env, "GET", f"/api/v1/provisioning/alert-rules/{rule['uid']}")
+            if status == 200:
+                status, out = http_json(env, "PUT", f"/api/v1/provisioning/alert-rules/{rule['uid']}", full)
+            else:
+                status, out = http_json(env, "POST", "/api/v1/provisioning/alert-rules", full)
+            if not (200 <= int(status) < 300):
+                raise RuntimeError(f"write rule {rule['uid']} -> {status}: {out}")
+    else:
+        status, out = http_json(env, "PUT", group_path(), body)
+        if not (200 <= int(status) < 300):
+            raise RuntimeError(f"PUT rule group -> {status}: {out}")
+    print(f"Provisioned {len(rules)} rules in folder {FOLDER_UID} / {RULE_GROUP}")
     for rule in rules:
         print(f"  - {rule['uid']}: {rule['title']}")
 
 
-def delete_rules(env: dict[str, str], *, alloy: bool = False) -> None:
-    group = RULE_GROUP_ALLOY if alloy else RULE_GROUP
-    path = f"/api/v1/provisioning/folder/{FOLDER_UID}/rule-groups/{urllib.parse.quote(group, safe='')}"
-    status, out = http_json(env, "DELETE", path)
+def delete_rules(env: dict[str, str]) -> None:
+    if env.get("GCX_CONTEXT"):
+        for rule in rule_definitions():
+            status, out = http_json(env, "DELETE", f"/api/v1/provisioning/alert-rules/{rule['uid']}")
+            if status not in (200, 202, 204, 404):
+                raise RuntimeError(f"DELETE rule {rule['uid']} -> {status}: {out}")
+        print(f"Deleted rules of group {RULE_GROUP}")
+        return
+    status, out = http_json(env, "DELETE", group_path())
     if status not in (200, 202, 204, 404):
         raise RuntimeError(f"DELETE rule group -> {status}: {out}")
-    print(f"Deleted rule group {group} (status {status})")
+    print(f"Deleted rule group {RULE_GROUP} (status {status})")
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    global FOLDER_UID
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--alloy", action="store_true", help="Provision the Alloy parallel group")
-    ap.add_argument("--all", action="store_true", help="Provision ktranslate and Alloy groups")
-    ap.add_argument("--delete", action="store_true", help="Remove the selected rule group")
+    ap.add_argument("--delete", action="store_true", help="Remove the rule group")
     ap.add_argument("--export-only", action="store_true", help="Write fixtures JSON only")
+    ap.add_argument("--context", help="gcx context (stack) to write to, for example networko11ydev")
+    ap.add_argument("--folder", default=FOLDER_UID, help=f"Folder UID (default {FOLDER_UID})")
     args = ap.parse_args()
-
-    do_kt = args.all or not args.alloy
-    do_alloy = args.alloy or args.all
-    if args.alloy and not args.all:
-        do_kt = False
+    FOLDER_UID = args.folder
 
     if args.export_only:
-        if do_kt:
-            export_rules(RULES_JSON)
-            print(f"Wrote {RULES_JSON}")
-        if do_alloy:
-            export_rules(RULES_JSON_ALLOY, alloy=True)
-            print(f"Wrote {RULES_JSON_ALLOY}")
+        export_rules(RULES_JSON)
+        print(f"Wrote {RULES_JSON}")
         return 0
 
     env = load_env()
-    if not env.get("GRAFANA_URL") or not env.get("GRAFANA_TOKEN"):
-        raise SystemExit("Set GRAFANA_URL and GRAFANA_TOKEN in local/.env")
+    if args.context:
+        env["GCX_CONTEXT"] = args.context
+    elif not env.get("GRAFANA_URL") or not env.get("GRAFANA_TOKEN"):
+        raise SystemExit("Pass --context <gcx context> or set GRAFANA_URL and GRAFANA_TOKEN in local/.env")
 
     if args.delete:
         if args.dry_run:
-            if do_kt:
-                print(f"dry-run: would DELETE {RULE_GROUP}")
-            if do_alloy:
-                print(f"dry-run: would DELETE {RULE_GROUP_ALLOY}")
+            print(f"dry-run: would DELETE {group_path()}")
             return 0
-        if do_kt:
-            delete_rules(env, alloy=False)
-        if do_alloy:
-            delete_rules(env, alloy=True)
+        delete_rules(env)
         return 0
 
-    if do_kt:
-        provision(env, dry_run=args.dry_run, alloy=False)
-    if do_alloy:
-        provision(env, dry_run=args.dry_run, alloy=True)
+    provision(env, dry_run=args.dry_run)
     return 0
 
 

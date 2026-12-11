@@ -20,7 +20,7 @@ network_topology_edge_info → device_connected (always)
 KG model                   → Endpoint / NetworkDevice / Interface + HOSTS / ROUTES
 ```
 
-Lab clients are type **Endpoint**, not Host. Grafana Host Monitoring (private preview) discovers machines from `node_uname_info` / `windows_os_info` and will own Host. Flow labels stay `src_host` / `dst_host`; series stay `network_lab:host_info`. Conversations are `increase(alloy_network_io_by_flow_bytes{integration="alloy-netflow"})` — Alloy reverse-DNS PTRs `ip-172-17-0-1*` / `ip-172-17-0-2*` rewrite to `client1` / `client2`. The `HOSTS` relation is the official verb (same as Node HOSTS Pod). Do not key new rules on `kentik_snmp_*`.
+Lab clients are type **Endpoint**, not Host. Grafana Host Monitoring (private preview) discovers machines from `node_uname_info` / `windows_os_info` and will own Host. Flow labels stay `src_host` / `dst_host`; series stay `network_lab:host_info`. Conversations are `sum_over_time(network_io_by_flow_bytes{integration="ktranslate-netflow"}[5m])` (max across exporters, 2026-12-11; was `increase(alloy_network_io_by_flow_bytes)`) — Alloy reverse-DNS PTRs `ip-172-17-0-1*` / `ip-172-17-0-2*` rewrite to `client1` / `client2`. The `HOSTS` relation is the official verb (same as Node HOSTS Pod). Do not key new rules on `kentik_snmp_*`.
 
 ## Open: join Host Monitoring Host ↔ conversation Endpoint
 

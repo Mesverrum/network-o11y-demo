@@ -21,7 +21,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "kentik_snmp_tBgpPeerNgConnState{tBgpPeerNgConnState!=\"established\"}",
+            "expr": "snmp_tBgpPeerNgConnState{collector=\"ktranslate\",tBgpPeerNgConnState!=\"established\"}",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -101,9 +101,9 @@
       "execErrState": "Error",
       "for": "5m",
       "annotations": {
-        "summary": "BGP peer {{ $labels.device_name }} group {{ $labels.peer_group }} AS {{ $labels.peer_as }} is {{ $labels.tBgpPeerNgConnState }}",
+        "summary": "BGP peer {{ $labels.snmp_target }} group {{ $labels.peer_group }} AS {{ $labels.peer_as }} is {{ $labels.tBgpPeerNgConnState }}",
         "description": "BGP ConnState is not established for 5 minutes.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -131,7 +131,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "kentik_snmp_PollingHealth{PollingHealth!=\"GOOD\"}",
+            "expr": "snmp_PollingHealth{collector=\"ktranslate\",PollingHealth!=\"GOOD\"}",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -211,9 +211,9 @@
       "execErrState": "Error",
       "for": "10m",
       "annotations": {
-        "summary": "SNMP polling unhealthy on {{ $labels.device_name }} ({{ $labels.PollingHealth }})",
+        "summary": "SNMP polling unhealthy on {{ $labels.snmp_target }} ({{ $labels.PollingHealth }})",
         "description": "ktranslate PollingHealth is not GOOD for 10 minutes.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -241,7 +241,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "kentik_snmp_if_OperStatus{if_AdminStatus=\"up\",if_OperStatus=\"down\"}",
+            "expr": "ifOperStatus{collector=\"ktranslate\",if_AdminStatus=\"up\",if_OperStatus=\"down\"}",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -321,9 +321,9 @@
       "execErrState": "Error",
       "for": "5m",
       "annotations": {
-        "summary": "Interface {{ $labels.if_interface_name }} on {{ $labels.device_name }} is oper-down",
+        "summary": "Interface {{ $labels.ifName }} on {{ $labels.snmp_target }} is oper-down",
         "description": "Admin-up interface has been oper-down for 5 minutes.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -351,7 +351,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "sum by(device_name, if_interface_name) ((kentik_snmp_ifInErrors) / 60 + (kentik_snmp_ifOutErrors) / 60) > 5",
+            "expr": "sum by(snmp_target, ifName) (rate(ifInErrors{collector=\"ktranslate\"}[5m]) + rate(ifOutErrors{collector=\"ktranslate\"}[5m])) > 5",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -431,9 +431,9 @@
       "execErrState": "Error",
       "for": "10m",
       "annotations": {
-        "summary": "High errors on {{ $labels.device_name }} {{ $labels.if_interface_name }}",
-        "description": "Combined in+out errors exceed 5/s (ktranslate 60s delta gauge).",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "summary": "High errors on {{ $labels.snmp_target }} {{ $labels.ifName }}",
+        "description": "Combined in+out errors exceed 5/s (cumulative counter rate via Alloy deltatocumulative).",
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -461,7 +461,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "max by(device_name) (kentik_snmp_CPU) > 85",
+            "expr": "max by(snmp_target) (snmp_CPU{collector=\"ktranslate\"}) > 85",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -541,9 +541,9 @@
       "execErrState": "Error",
       "for": "15m",
       "annotations": {
-        "summary": "CPU above 85% on {{ $labels.device_name }}",
+        "summary": "CPU above 85% on {{ $labels.snmp_target }}",
         "description": "Device CPU has been above 85% for 15 minutes.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -571,7 +571,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "max by(device_name) (kentik_snmp_MemoryUtilization) > 90",
+            "expr": "max by(snmp_target) (snmp_MemoryUtilization{collector=\"ktranslate\"}) > 90",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -651,9 +651,9 @@
       "execErrState": "Error",
       "for": "15m",
       "annotations": {
-        "summary": "Memory above 90% on {{ $labels.device_name }}",
-        "description": "Memory utilization from ktranslate MemoryUtilization (MemoryUsed + MemoryFree).",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "summary": "Memory above 90% on {{ $labels.snmp_target }}",
+        "description": "Memory utilization from ktranslate snmp_MemoryUtilization (MemoryUsed + MemoryFree).",
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -681,7 +681,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "kentik_snmp_tmnxPhysChassisFanOperStatus{tmnxPhysChassisFanOperStatus!=\"deviceStateInService\"}",
+            "expr": "snmp_tmnxPhysChassisFanOperStatus{collector=\"ktranslate\",tmnxPhysChassisFanOperStatus!=\"deviceStateInService\"}",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -761,9 +761,9 @@
       "execErrState": "Error",
       "for": "2m",
       "annotations": {
-        "summary": "Fan issue on {{ $labels.device_name }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisFanOperStatus }})",
+        "summary": "Fan issue on {{ $labels.snmp_target }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisFanOperStatus }})",
         "description": "Chassis fan oper status is not in service.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -791,7 +791,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "kentik_snmp_tmnxPhysChassisPMOutputStatus{tmnxPhysChassisPMOutputStatus=~\"failed|outOfService|degraded\"}",
+            "expr": "snmp_tmnxPhysChassisPMOutputStatus{collector=\"ktranslate\",tmnxPhysChassisPMOutputStatus=~\"failed|outOfService|degraded\"}",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -871,9 +871,9 @@
       "execErrState": "Error",
       "for": "2m",
       "annotations": {
-        "summary": "PSU issue on {{ $labels.device_name }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisPMOutputStatus }})",
+        "summary": "PSU issue on {{ $labels.snmp_target }} slot {{ $labels.Index }} ({{ $labels.tmnxPhysChassisPMOutputStatus }})",
         "description": "Power supply output status is failed, out of service, or degraded.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -901,7 +901,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "kentik_snmp_tmnxHwOperState{tmnxHwOperState=~\"failed|outOfService|diagnosing|resetPending\"}",
+            "expr": "snmp_tmnxHwOperState{collector=\"ktranslate\",tmnxHwOperState=~\"failed|outOfService|diagnosing|resetPending\"}",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -981,9 +981,9 @@
       "execErrState": "Error",
       "for": "5m",
       "annotations": {
-        "summary": "FRU {{ $labels.hw_name }} on {{ $labels.device_name }} is {{ $labels.tmnxHwOperState }}",
+        "summary": "FRU {{ $labels.hw_name }} on {{ $labels.snmp_target }} is {{ $labels.tmnxHwOperState }}",
         "description": "Chassis hardware component is not in service.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -1011,7 +1011,7 @@
               "type": "prometheus",
               "uid": "grafanacloud-prom"
             },
-            "expr": "max by(device_name) (kentik_snmp_tmnxHwTemperature) > 75",
+            "expr": "max by(snmp_target) (snmp_Temperature{collector=\"ktranslate\"}) > 75",
             "instant": true,
             "intervalMs": 1000,
             "legendFormat": "__auto",
@@ -1091,9 +1091,9 @@
       "execErrState": "Error",
       "for": "10m",
       "annotations": {
-        "summary": "High temperature on {{ $labels.device_name }}",
+        "summary": "High temperature on {{ $labels.snmp_target }}",
         "description": "Max chassis/sensor temperature exceeds 75\u00b0C for 10 minutes.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-details/04-network-device-details?var-instance={{ $labels.device_name }}"
+        "runbook_url": "/d/ktranslate-device-details?var-instance={{ $labels.snmp_target }}"
       },
       "labels": {
         "category": "network",
@@ -1203,7 +1203,7 @@
       "annotations": {
         "summary": "No ktranslate SNMP collector CHF heartbeat detected",
         "description": "Fleet has zero active ktranslate-snmp CHF heartbeats for 5 minutes.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-summary/03-network-device-summary"
+        "runbook_url": "/d/ktranslate-device-summary"
       },
       "labels": {
         "category": "network",
@@ -1313,7 +1313,7 @@
       "annotations": {
         "summary": "Elevated SNMP trap rate across ktranslate SNMP collectors",
         "description": "Fleet trap rate exceeds 0.5/s for 5 minutes.",
-        "runbook_url": "https://marcnetterfield1.grafana.net/d/ktranslate-device-summary/03-network-device-summary"
+        "runbook_url": "/d/ktranslate-device-summary"
       },
       "labels": {
         "category": "network",

@@ -188,7 +188,7 @@ ktranslate computes several series in-process (`MemoryUtilization`, `ifInErrorPe
 
 **NetworkDevice Insights (first batch):** `make -C local network-device-insights` records `network_lab:device_cpu:percent`, `network_lab:device_memory:percent`, `network_lab:device_snmp_unhealthy`, `network_lab:device_access_if_down` (stamped `asserts_env=network-lab`, `asserts_site=colocated`) and Grafana-managed alerts with `asserts_entity_type=NetworkDevice` / `asserts_alert_category` (`failure` = SNMP unhealthy + `ethernet-1/1` admin-up/oper-down; `saturation` = CPU>85 / mem>90). These attach to the KG entity; they do not replace `Network Lab / ktranslate` ops alerts. Workshop fault (`ssm-workshop-inject-fault.py start` on leaf1 `ethernet-1/1`) is the demo that should fire. Script: `local/scripts/provision-network-device-insights.py`.
 
-**Alerts:** parallel Grafana group `Network Lab / alloy` (`make -C local alloy-network-alerts`) mirrors the ktranslate network rules onto `snmp_*` / recording rules / Loki `{service_name="alloy-snmptrap"}`. Does not replace `Network Lab / ktranslate`. Enums are numeric on this path (BGP established = 6).
+**Alerts (retired 2026-12-11, the `--alloy` flag and group are gone):** parallel Grafana group `Network Lab / alloy` mirrors the ktranslate network rules onto `snmp_*` / recording rules / Loki `{service_name="alloy-snmptrap"}`. Does not replace `Network Lab / ktranslate`. Enums are numeric on this path (BGP established = 6).
 
 Example queries:
 
