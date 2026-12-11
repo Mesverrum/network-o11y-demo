@@ -87,7 +87,23 @@ else
   info "Skipping internet probes (LAB_AUTO_INTERNET_PROBES=0)"
 fi
 
-if [[ "${LAB_AUTO_EVENTS:-1}" == "1" ]]; then
+rotation_owns_events() {
+  local pid=""
+  if [[ -f "${ROOT}/state/fault-rotation.pid" ]]; then
+    pid="$(cat "${ROOT}/state/fault-rotation.pid" 2>/dev/null || true)"
+    if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet fault-rotation.service; then
+    return 0
+  fi
+  return 1
+}
+
+if rotation_owns_events; then
+  info "fault-rotation is running — it owns events-loop"
+elif [[ "${LAB_AUTO_EVENTS:-1}" == "1" ]]; then
   info "Starting events-loop (link flaps for real SRL traps/syslog; synthetic traps off unless LAB_AUTO_SYNTHETIC_TRAPS=1)..."
   bash "${ROOT}/scripts/events-loop.sh" start \
     || warn "events-loop failed — run: make events-loop"

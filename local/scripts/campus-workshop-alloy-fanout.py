@@ -1,136 +1,159 @@
 #!/usr/bin/env python3
-"""Add workshop-stack OTLP sink to campus Alloy (us-east-2). Does not print secrets."""
+"""Remove the deleted workshop stack sink from the campus Alloy host.
+
+befd61marcnetterfield879 is gone. This strips grafana_cloud_3 and the
+GRAFANA_CLOUD_OTLP_*_3 env keys. It does not print secret values.
+"""
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
 
 PROFILE, REGION, IID = "mvr", "us-east-2", "i-08eaccaf566dda685"
-ENV = Path(__file__).resolve().parents[1] / ".env"
+REPO = Path(__file__).resolve().parents[1]
 
-
-def load_env() -> dict[str, str]:
-    vals: dict[str, str] = {}
-    for line in ENV.read_text(encoding="utf-8").splitlines():
-        if "=" in line and not line.strip().startswith("#"):
-            k, v = line.split("=", 1)
-            vals[k.strip()] = v.strip()
-    return vals
-
-
-def send(commands: list[str], timeout: int = 120) -> str:
-    p = Path(__file__).resolve().parents[1] / "state" / "ssm-campus-alloy-fanout.json"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"commands": commands}), encoding="utf-8")
-    proc = subprocess.run(
-        [
-            "aws", "--profile", PROFILE, "--region", REGION, "ssm", "send-command",
-            "--instance-ids", IID, "--document-name", "AWS-RunShellScript",
-            "--comment", "campus-alloy-workshop-otlp", "--timeout-seconds", str(timeout),
-            "--parameters", f"file://{p}", "--query", "Command.CommandId", "--output", "text",
-        ],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
+REMOTE = r"""
+set +e
+python3 - << 'PY'
+import re
+from pathlib import Path
+alloy = Path("/opt/network-o11y-campus/telemetry/config.alloy")
+if not alloy.exists():
+    print("campus_alloy_missing")
+else:
+    text = alloy.read_text(encoding="utf-8")
+    before = text.count("grafana_cloud_3")
+    text = text.replace(", otelcol.exporter.otlphttp.grafana_cloud_3.input", "")
+    text = text.replace("otelcol.exporter.otlphttp.grafana_cloud_3.input, ", "")
+    text = text.replace("otelcol.exporter.otlphttp.grafana_cloud_3.input", "")
+    text = re.sub(
+        r'\notelcol\.exporter\.otlphttp "grafana_cloud_3" \{.*?\n\}\n',
+        "\n",
+        text,
+        flags=re.S,
     )
-    p.unlink(missing_ok=True)
+    text = re.sub(
+        r'\notelcol\.auth\.basic "grafana_cloud_3" \{.*?\n\}\n',
+        "\n",
+        text,
+        flags=re.S,
+    )
+    alloy.write_text(text, encoding="utf-8")
+    print("campus_alloy", "before", before, "after", text.count("grafana_cloud_3"))
+envp = Path("/opt/network-o11y-campus/.env")
+drop_prefix = ("GRAFANA_CLOUD_OTLP_ENDPOINT_3", "GRAFANA_CLOUD_OTLP_USER_3", "GRAFANA_CLOUD_OTLP_PASSWORD_3")
+if envp.exists():
+    kept, dropped = [], []
+    for line in envp.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        key = s.split("=", 1)[0].strip() if "=" in s and not s.startswith("#") else ""
+        if key in drop_prefix:
+            dropped.append(key)
+            continue
+        kept.append(line)
+    envp.write_text("\n".join(kept).rstrip() + "\n", encoding="utf-8")
+    print("campus_env_dropped", ",".join(dropped) or "none")
+else:
+    print("campus_env_missing")
+PY
+if docker inspect campus-workshop-alloy >/dev/null 2>&1; then
+  docker restart campus-workshop-alloy
+  sleep 4
+  docker inspect campus-workshop-alloy --format 'campus_alloy_state={{.State.Status}}'
+  docker logs campus-workshop-alloy --since 20s 2>&1 | grep -c grafana_cloud_3 || true
+else
+  echo campus_container_absent
+fi
+"""
+
+
+def aws(args: list[str]) -> str:
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    env["AWS_PAGER"] = ""
+    proc = subprocess.run(
+        ["aws", "--profile", PROFILE, "--region", REGION, *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
     if proc.returncode:
-        raise RuntimeError(proc.stderr[-600:])
-    return proc.stdout.strip()
+        raise RuntimeError((proc.stderr or proc.stdout)[-800:])
+    return proc.stdout
 
 
 def main() -> int:
-    env = load_env()
-    url = env["GC_OTLP_URL_3"]
-    account = env["GC_OTLP_ACCOUNT_3"]
-    key = env["GC_OTLP_KEY_3"]
-    upsert = f"""python3 - <<'PY'
-from pathlib import Path
-alloy = Path('/opt/network-o11y-campus/telemetry/config.alloy')
-text = alloy.read_text(encoding='utf-8')
-old = 'otelcol.exporter.otlphttp.grafana_cloud.input'
-new = 'otelcol.exporter.otlphttp.grafana_cloud.input, otelcol.exporter.otlphttp.grafana_cloud_3.input'
-if 'grafana_cloud_3' not in text:
-    text = text.replace(old, new)
-    text += '''
-
-otelcol.exporter.otlphttp "grafana_cloud_3" {{
-  client {{
-    endpoint = env("GRAFANA_CLOUD_OTLP_ENDPOINT_3")
-    auth     = otelcol.auth.basic.grafana_cloud_3.handler
-  }}
-}}
-
-otelcol.auth.basic "grafana_cloud_3" {{
-  username = env("GRAFANA_CLOUD_OTLP_USER_3")
-  password = env("GRAFANA_CLOUD_OTLP_PASSWORD_3")
-}}
-'''
-    alloy.write_text(text, encoding='utf-8')
-    print('patched config.alloy')
-else:
-    print('config.alloy already has grafana_cloud_3')
-envp = Path('/opt/network-o11y-campus/.env')
-vals = {{
-  'GRAFANA_CLOUD_OTLP_ENDPOINT_3': {url!r},
-  'GRAFANA_CLOUD_OTLP_USER_3': {account!r},
-  'GRAFANA_CLOUD_OTLP_PASSWORD_3': {key!r},
-}}
-lines = envp.read_text(encoding='utf-8').splitlines() if envp.exists() else []
-seen = set()
-out = []
-for line in lines:
-    if '=' in line and not line.strip().startswith('#'):
-        k = line.split('=', 1)[0].strip()
-        if k in vals:
-            out.append(f'{{k}}={{vals[k]}}')
-            seen.add(k)
-            continue
-    out.append(line)
-for k, v in vals.items():
-    if k not in seen:
-        out.append(f'{{k}}={{v}}')
-envp.write_text('\\n'.join(out).rstrip() + '\\n', encoding='utf-8')
-print('updated campus .env extra OTLP keys')
-PY"""
-    cid = send(
-        [
-            upsert,
-            "docker rm -f campus-workshop-alloy",
-            "docker run -d --name campus-workshop-alloy --restart unless-stopped --network fixedips --ip 172.20.20.8 --env-file /opt/network-o11y-campus/.env -v /opt/network-o11y-campus/telemetry/config.alloy:/etc/alloy/config.alloy:ro grafana/alloy:v1.6.1 run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy --stability.level=experimental",
-            "sleep 4",
-            "docker inspect campus-workshop-alloy --format '{{.State.Status}} {{range $k,$v := .NetworkSettings.Networks}}{{$v.IPAddress}}{{end}}'",
-            "grep -c grafana_cloud_3 /opt/network-o11y-campus/telemetry/config.alloy",
-            "docker logs campus-workshop-alloy --tail 15 2>&1 | tr -cd '\\11\\12\\15\\40-\\176\\n' | grep -Eiv 'password|glc_|token' | tail -15",
-        ]
+    desc = json.loads(
+        aws(
+            [
+                "ec2",
+                "describe-instances",
+                "--instance-ids",
+                IID,
+                "--output",
+                "json",
+            ]
+        )
     )
-    print("cmd", cid)
+    state = desc["Reservations"][0]["Instances"][0]["State"]["Name"]
+    print("campus_instance", IID, state)
+    if state != "running":
+        print("campus_skip")
+        return 0
+    params = REPO / "state" / "ssm-campus-alloy-fanout.json"
+    params.parent.mkdir(parents=True, exist_ok=True)
+    params.write_text(json.dumps({"commands": [REMOTE]}), encoding="utf-8")
+    cmd_id = aws(
+        [
+            "ssm",
+            "send-command",
+            "--instance-ids",
+            IID,
+            "--document-name",
+            "AWS-RunShellScript",
+            "--timeout-seconds",
+            "120",
+            "--parameters",
+            "file://" + params.as_posix(),
+            "--query",
+            "Command.CommandId",
+            "--output",
+            "text",
+        ]
+    ).strip()
+    params.unlink(missing_ok=True)
+    print("command", cmd_id)
     for _ in range(30):
         time.sleep(4)
-        st = subprocess.run(
-            [
-                "aws", "--profile", PROFILE, "--region", REGION, "ssm",
-                "get-command-invocation", "--command-id", cid, "--instance-id", IID,
-                "--query", "Status", "--output", "text",
-            ],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-        ).stdout.strip()
-        print(st)
-        if st in ("Success", "Failed", "Cancelled", "TimedOut"):
-            break
-    proc = subprocess.run(
-        [
-            "aws", "ssm", "get-command-invocation", "--profile", PROFILE, "--region", REGION,
-            "--command-id", cid, "--instance-id", IID, "--output", "json",
-        ],
-        capture_output=True,
-    )
-    d = json.loads(proc.stdout.decode("utf-8", "replace"))
-    print((d.get("StandardOutputContent") or "")[-2000:])
-    err = d.get("StandardErrorContent") or ""
-    if err:
-        print("err", err[-800:])
-    return 0 if d.get("Status") == "Success" else 1
+        inv = json.loads(
+            aws(
+                [
+                    "ssm",
+                    "get-command-invocation",
+                    "--command-id",
+                    cmd_id,
+                    "--instance-id",
+                    IID,
+                    "--output",
+                    "json",
+                ]
+            )
+        )
+        status = inv.get("Status")
+        print("status", status)
+        if status in {"Success", "Failed", "Cancelled", "TimedOut"}:
+            print((inv.get("StandardOutputContent") or "").encode("ascii", "replace").decode())
+            err = inv.get("StandardErrorContent") or ""
+            if err.strip():
+                print("err", err[-800:].encode("ascii", "replace").decode())
+            return 0 if status == "Success" else 1
+    return 1
 
 
 if __name__ == "__main__":

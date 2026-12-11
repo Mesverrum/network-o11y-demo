@@ -13,16 +13,24 @@ from pathlib import Path
 
 from lab_env import load_dotenv, netbox_auth_header, netbox_url_for_host
 
-NODES = ("spine1", "leaf1", "leaf2")
+# HQ Clos plus the colocated branch leaves; nodes that are not running are skipped.
+NODES = tuple(
+    n for n in os.environ.get("LAB_SRL_NODES", "spine1 leaf1 leaf2 leaf-br1 leaf-br2").split() if n
+)
 MGMT_IFACE = "mgmt0"
 
 
 def docker_ip(node: str, network: str) -> str:
     fmt = f"{{{{(index .NetworkSettings.Networks \"{network}\").IPAddress}}}}"
-    out = subprocess.check_output(
+    proc = subprocess.run(
         ["docker", "inspect", "-f", fmt, node],
         text=True,
-    ).strip()
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"{node} not running")
+    out = proc.stdout.strip()
     if not out or out == "<no value>":
         raise RuntimeError(f"no mgmt IP for {node} on {network}")
     return out
@@ -63,7 +71,11 @@ def main() -> int:
     req, get_list = api(base, token)
 
     for node in NODES:
-        ip = docker_ip(node, clab)
+        try:
+            ip = docker_ip(node, clab)
+        except RuntimeError as e:
+            print(f"{node}: skip ({e})", file=sys.stderr)
+            continue
         cidr = f"{ip}/32"
         print(f"{node} mgmt → {cidr}")
 

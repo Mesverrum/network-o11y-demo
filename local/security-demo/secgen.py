@@ -6,6 +6,8 @@ sources plus a scripted intrusion that replays every SCENARIO_PERIOD_MIN,
 anchored to wall-clock so backfill and live data line up.
 
 Env: GC_OTLP_URL, GC_OTLP_ACCOUNT, GC_OTLP_KEY (read from --env-file).
+When GC_OTLP_URL_2, GC_OTLP_ACCOUNT_2 and GC_OTLP_KEY_2 are set, live
+traffic is also sent there (networko11ydev). --sink selects one side.
 """
 import argparse
 import base64
@@ -589,16 +591,27 @@ def otlp_payload(records):
     return {"resourceLogs": rl}
 
 
-def send(cfg, records, dry=False):
-    if not records:
-        return
-    if dry:
-        for rec in records[:5]:
-            print(rec[1], rec[2], json.dumps(rec[3])[:200])
-        return
-    data = json.dumps(otlp_payload(records)).encode()
-    auth = base64.b64encode(f"{cfg['GC_OTLP_ACCOUNT']}:{cfg['GC_OTLP_KEY']}".encode()).decode()
-    req = urllib.request.Request(cfg["GC_OTLP_URL"].rstrip("/") + "/v1/logs", data=data, method="POST",
+def sink_list(cfg, which):
+    """which is primary, secondary, or both. Secondary is GC_OTLP_*_2."""
+    primary = ("primary", cfg["GC_OTLP_URL"], cfg["GC_OTLP_ACCOUNT"], cfg["GC_OTLP_KEY"])
+    secondary = None
+    if cfg.get("GC_OTLP_URL_2") and cfg.get("GC_OTLP_ACCOUNT_2") and cfg.get("GC_OTLP_KEY_2"):
+        secondary = ("secondary", cfg["GC_OTLP_URL_2"], cfg["GC_OTLP_ACCOUNT_2"], cfg["GC_OTLP_KEY_2"])
+    if which == "primary":
+        return [primary]
+    if which == "secondary":
+        if secondary is None:
+            sys.exit("missing GC_OTLP_URL_2 / GC_OTLP_ACCOUNT_2 / GC_OTLP_KEY_2")
+        return [secondary]
+    out = [primary]
+    if secondary is not None:
+        out.append(secondary)
+    return out
+
+
+def _post(url, account, key, data):
+    auth = base64.b64encode(f"{account}:{key}".encode()).decode()
+    req = urllib.request.Request(url.rstrip("/") + "/v1/logs", data=data, method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": "Basic " + auth})
     for attempt in range(5):
         try:
@@ -606,8 +619,20 @@ def send(cfg, records, dry=False):
                 if resp.status < 300:
                     return
         except Exception as e:  # noqa: BLE001
-            print(f"send failed ({len(records)} recs): {e}", file=sys.stderr, flush=True)
+            print(f"send failed ({url.split('/')[2]}): {e}", file=sys.stderr, flush=True)
             time.sleep(2 ** attempt)
+
+
+def send(cfg, records, dry=False, which="both"):
+    if not records:
+        return
+    if dry:
+        for rec in records[:5]:
+            print(rec[1], rec[2], json.dumps(rec[3])[:200])
+        return
+    data = json.dumps(otlp_payload(records)).encode()
+    for _name, url, account, key in sink_list(cfg, which):
+        _post(url, account, key, data)
 
 
 def load_env(path):
@@ -623,6 +648,8 @@ def load_env(path):
         cfg[k] = os.environ.get(k, cfg.get(k, ""))
         if not cfg[k]:
             sys.exit(f"missing {k}")
+    for k in ("GC_OTLP_URL_2", "GC_OTLP_ACCOUNT_2", "GC_OTLP_KEY_2"):
+        cfg[k] = os.environ.get(k, cfg.get(k, ""))
     return cfg
 
 
@@ -653,6 +680,8 @@ def main():
     ap.add_argument("--period-min", type=float, default=float(os.environ.get("SCENARIO_PERIOD_MIN", "60")))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--once", action="store_true", help="send one live tick and exit")
+    ap.add_argument("--sink", choices=("both", "primary", "secondary"), default="both",
+                    help="primary is GC_OTLP_*, secondary is GC_OTLP_*_2, both is the default")
     a = ap.parse_args()
     cfg = {} if a.dry_run else load_env(a.env_file)
     period = a.period_min * 60
@@ -666,7 +695,7 @@ def main():
             t1 = min(t + step, now)
             recs = window(gen, t, t1, period, a.rate_scale)
             for i in range(0, len(recs), 3000):
-                send(cfg, recs[i:i + 3000], a.dry_run)
+                send(cfg, recs[i:i + 3000], a.dry_run, a.sink)
             total += len(recs)
             t = t1
         print(f"backfilled {total} records over {a.backfill_hours}h", flush=True)
@@ -678,7 +707,7 @@ def main():
         time.sleep(2)
         t1 = time.time()
         recs = window(gen, last, t1, period, a.rate_scale)
-        send(cfg, recs, a.dry_run)
+        send(cfg, recs, a.dry_run, a.sink)
         sent += len(recs)
         last = t1
         if a.once:

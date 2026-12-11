@@ -1,14 +1,42 @@
 # Build: Halvorsen Motors SOC investigation console
 
-Draft only. Do not publish, share or make this page public. It runs on this stack (marcnetterfield1) for an internal demo.
+Draft only. Do not publish, share or make this page public. It runs on this stack (networko11ydev) for an internal demo.
 
 **Audience safety.** Halvorsen Motors is a made-up automaker and every record is synthetic. Do not name any real car company, real customer or real person anywhere on the page, in copy, examples or placeholders. If you need an example name, use one from the data files.
 
 ## 1. What this is
 
-A single-page investigation console for a security detection team at a large automaker. It replaces eight Grafana dashboards (folder "Halvorsen Motors SOC (demo)", uids `hm-*`) with one guided app. The dashboards already hold the right queries and wording. The page adds what dashboards cannot do: a case that remembers what the analyst found, one step at a time, verdicts that drive a recommendation, a hop map that grows as the analyst follows an attacker, and a report at the end.
+A single-page investigation console for a security detection team at a large automaker. The eight dashboards in folder "Halvorsen Motors SOC (demo)" (`hm-*`) are the **source of the queries and the words**. They are not the design. Do not rebuild them as a page of panels.
 
-"Paint by numbers" is the brief. An analyst who has never seen this environment should always know what to look at, what bad looks like, and what to click next.
+The reason this is a Grafana Page and not another dashboard is the picture. Dashboards can only show a grid of stats, tables and charts. This page has to feel like a place an analyst walks through an intrusion: a room that reacts, a map that grows, a story that lights up. If a screenshot of the page could be a Grafana dashboard, it is wrong. Rebuild it.
+
+**The unforgettable thing:** the hop map. The attacker moving from a workstation, through a jump host, onto the plant floor, drawn as it is discovered, with the factory visually separate from the office. Everything else supports that moment.
+
+"Paint by numbers" is the interaction, not the look. An analyst who has never seen this environment always knows what to look at, what bad looks like, and what to click next. The guidance is bold and spatial. It is not a column of markdown next to a table.
+
+### Visual bar (read this before layout)
+
+Commit to one look and execute it: **cinematic dark operations floor**. Near-black field, one warm accent (Grafana orange `#FF671D` used rarely, for the thing you want clicked), verdict red / amber / green only when a number or a node is actually bad or clear. Type does the hierarchy: a verdict or a lead count is enormous; supporting text is small and quiet. Motion is part of the product, not polish added at the end.
+
+`evidence[].kind` (`stat`, `table`, `timeseries`, `logs`) is the **shape of the data**, not a widget to drop on a grid. Same numbers, different picture:
+
+| Data shape | Do not render as | Render as |
+|---|---|---|
+| `stat` | a Grafana stat tile | a number big enough to read from across a room, with the threshold color bleeding into the surface behind it |
+| `table` | a Grafana table with a legend | a ranked list or a set of clickable entities. The linked column is the thing you press. Other columns are context on that entity, not a spreadsheet |
+| `timeseries` | a panel with a right-side legend table | a spark or a strip that shows the shape (a flat beacon, a burst of uploads). Label the series on the mark, not in a table |
+| `logs` | a log panel with wrapped JSON | a vertical story, time on the left, one sentence per event. Oldest first. No label dump |
+
+Forbidden, even if it would be faster:
+
+- Grafana panel chrome: title bar, description tooltip, legend table, "No data" panel frame
+- A 24-column grid of equal cards
+- Six identical lead cards in a row
+- A workflow step that is "text card on the left, table on the right" with no other idea
+- Inter-on-dark with a thin border and a red number, which is the default and reads as a dashboard skin
+- Decoration that does not answer the step (no fake radar sweeps, no matrix rain, no car photography)
+
+Before writing components, write down, in a comment at the top of the page source: "The unforgettable thing is the hop map, and this page is not a dashboard because ___." Fill the blank with the spatial choice you actually made.
 
 ## 2. Data you will receive
 
@@ -38,33 +66,38 @@ All data comes from the Loki datasource `{"type":"loki","uid":"grafanacloud-logs
 
 ## 4. Layout
 
-Dark, quiet, built for a long shift. Grafana's own type and colors: Inter for text, a monospace for entities and queries. Red, orange and green only for verdicts and thresholds, never for decoration. Generous whitespace, one idea per region.
+Full viewport, no page scroll on the main views (the report may scroll). The eye lands on one thing. Chrome stays out of that thing's way.
 
-- **Top bar:** title, the time range (last 1h, 3h, 6h, plus a **Latest attack cycle** button), the current case name, and a small "synthetic data" tag.
-- **Left rail (always visible): the case.** Entity chips grouped by kind (users, hosts, IPs, assets, API keys), the workflow trail ("WF2 > WF3 hop 2 > WF5"), the verdict log, and open actions. Clicking a chip opens the best workflow for that kind.
-- **Main area:** one of five views, chosen from tabs: Triage, Workflow, Hop map, Timeline, Report.
+Type: a real display face for the giant numbers and verdicts (something with presence, not Inter), a readable text face for the cards, a monospace only for hostnames, users, IPs and queries. Do not set the whole UI in one face.
+
+- **Top bar, thin:** wordmark "HALVORSEN / SOC", the time range (last 1h, 3h, 6h, plus **Latest attack cycle**), the case name, a small "synthetic" mark. View switch is not a row of Grafana tabs. Use five words that feel like places: Floor, Step, Map, Story, Report.
+- **Case rail, always visible, narrow.** Entities as a vertical stack grouped by kind, the trail as a drawn line rather than "WF2 > WF3", verdict dots, open actions. A chip opens the workflow that fits that kind. The rail is the memory of the case. It should look collected, not like a variable list.
+- **Stage:** the current place, edge to edge. Transitions between places are short and directional (the next step comes in from the right, a hop draws itself onto the map). One orchestrated move per change. No scattered fades on every chip.
 
 **Latest attack cycle:** the scripted intrusion starts at the top of every UTC hour and runs about 30 minutes. If the current UTC minute is 32 or later, use this hour; otherwise use the previous hour. Range is that hour's start to start plus 35 minutes. Show a one-line note explaining the replay (from `meta.replay`).
 
 ## 5. Views
 
-**Triage.** Six lead cards in the order given (A to F). Each card shows the lead title, `why`, a big live counter (the stat, colored by its thresholds), and the top five rows of its table. Green counters fade back. Clicking a row value starts a new case named after that entity (or adds to the open case if one exists; ask which with two buttons), records the lead, and opens the linked workflow with params filled.
+**Triage (Floor).** Not six equal cards. The leads stay in order A to F, but the hot ones (red threshold) take the stage and the quiet ones shrink to a row you can still open. Each hot lead is a scene: the giant count, one sentence of `why`, and the top entities from its table as things you can grab. Green leads recede to a name and a zero. Clicking an entity starts a new case named after it (or adds to the open case; ask with two buttons), records the lead, and opens the linked workflow.
 
-**Workflow.** A stepper.
+**Workflow (Step).** One step owns the stage. The analyst should feel they are being walked, not shown a report.
 
-- Header: workflow title, `description`, the variables as editable chips, and a progress strip with one dot per step plus Decide. Dots show the verdict color once set.
-- One step is open at a time. The card sits on the left (Look at, Suspicious if, If suspicious, If clean, written as four short labelled lines). Live evidence sits on the right.
+- A thin progress rail of dots, one per step plus Decide, colored once a verdict is saved. Variables are small editable chips, not a template-variable bar.
+- The step number and title are the headline. The four card lines (Look at, Suspicious if, If suspicious, If clean) read as a short briefing under it, not a boxed markdown panel.
+- Evidence is composed for that question. A single number is the whole answer when the question is a count. A list of hosts is a list you click, with the count as weight, not a table. Two series that should be compared sit in one picture. Never dump every evidence item into the same widget just because `kind` repeats.
 - Under the evidence: three buttons, **Suspicious**, **Clean**, **Can't tell**, plus a one-line note field. Pre-select a suggestion, never a final answer: suggest Suspicious when any stat is at its red step or a `logs`/`table` on that step returns rows that the card calls bad; otherwise leave unselected. The analyst confirms with one click. Saving a verdict advances to the next step.
 - Table cells with a link render as buttons. Clicking one adds the value to the case as an entity, records the breadcrumb ("from WF2 step 3"), and opens the target workflow with the params resolved.
 - **Ask Assistant** (small, secondary) on each step: send the step title, card text and a compact summary of the evidence rows, and show the reply under the evidence as "Assistant's read, check it". If inline Assistant is not available, hide the button.
 - **Decide** step: evaluate `rule.when` against the saved verdicts (`can't tell` counts as not suspicious, and say so). Show the verdict sentence large, the steps that drove it, the `markdown` with its `[[links]]` as buttons, and the "Do these now" items as a checklist saved to the case. If the rule is false, show `close_if_false` and a **Close lead** button. Show `rule.also.say` when its condition holds.
 - WF5 keeps its safety text at the top of every step, not just once.
 
-**Hop map** (fed by WF3). Every time the analyst follows a destination from WF3 step 4, add a node for the destination and an edge from the current hop, labelled with the account and port or logon type from that row. Node color is the worst verdict saved for that host across WF3 steps 1 to 3. Clicking a node makes it the current hop and opens WF3 step 1 for it. Under the map, the containment list: every node, its accounts, and a checkbox. Add an **Auto-trace** button that runs the two step 4 queries recursively from the current host, breadth first, up to six hops and forty nodes, and draws the result in a lighter style marked "auto-traced, not reviewed" until the analyst opens each node. Plant zone hosts (names starting `JMP-`, `EWS-`, `HMI-`, `PLC-`) get a distinct outline.
+**Hop map (Map).** This is the poster view. Full stage, dark field, two territories the eye can separate without a legend: the office and IT side, and the plant (hosts named `JMP-`, `EWS-`, `HMI-`, `PLC-`, plus anything reached through an `ot-*` zone) drawn as a distinct floor, warmer and walled off. Nodes are machines with a name you can read. Edges draw themselves when discovered and carry the account and the port or logon type. Node color is the worst verdict saved for that host on WF3 steps 1 to 3. Clicking a node makes it the current hop and opens WF3 step 1. Auto-traced nodes (see below) are visibly unfinished until the analyst opens them: dashed, dimmer, labelled "not reviewed". A containment strip along the bottom lists every node, its accounts, and a checkbox. Do not render this as a node graph inside a panel frame, and do not use a default force-layout that dumps every node in a hairball. Place office hops on one side and plant hops on the other so the crossing is the picture.
 
-**Timeline.** One merged log for every entity in the case: `{service_name=~"secdemo-.+"} |~ "(?i)(<entities joined by |>)"`, escaped. Group into swimlanes by `service_name`. Pull `technique_id` and `tactic` out of each JSON line when present and show them as chips. Above the lanes, a strip of ATT&CK tactics in kill-chain order (Initial Access through Impact, plus ICS Impair Process Control) that lights up for tactics seen. The first event across the case is labelled "earliest evidence".
+Every time the analyst follows a destination from WF3 step 4, add the node and the edge. **Auto-trace** runs the two step 4 queries recursively from the current host, breadth first, up to six hops and forty nodes, and draws those in the unfinished style.
 
-**Report.** A generated markdown case report: case name, time range, entities by kind, the trail, each workflow's verdicts and notes, the Decide outcomes, open and done actions, and the earliest and latest events. A **Copy** button. Optionally **Draft summary with Assistant** writes a three-sentence executive summary above it, labelled as a draft.
+**Timeline (Story).** Not a log panel and not six swimlanes of raw lines. One horizontal story for the whole case. Query `{service_name=~"secdemo-.+"} |~ "(?i)(<entities joined by |>)"`, escaped. Lay events on a time axis, grouped into a few bands by source (identity, endpoint, network, plant, vehicle) so the eye reads a band, not a service name. A tactic spine above it lists ATT&CK in order (Initial Access through Impact, plus ICS Impair Process Control) and lights a tactic when an event carries it. Scrubbing or clicking an event shows one sentence, the entity, and the technique. The earliest event is marked "first evidence" and is the thing the eye hits. Pull `technique_id` and `tactic` from the JSON line when present.
+
+**Report.** This one can look like a document. It is the leave-behind, not the demo. Generated markdown: case name, time range, entities by kind, the trail, each workflow's verdicts and notes, the Decide outcomes, open and done actions, earliest and latest events. A **Copy** button. Optionally **Draft summary with Assistant** writes three sentences above it, labelled as a draft. Even here, lead with the picture of the path (a small static echo of the hop map) before the prose.
 
 ## 6. State
 
@@ -84,5 +117,6 @@ Persist cases in per-user storage: a list of cases, each with id, name, created 
 4. Decide on WF1 shows "Account compromised" when steps 1 and 2 are Suspicious.
 5. Report copies a markdown case with every entity and verdict from that path.
 6. No real company or person names anywhere.
+7. A screenshot of Floor, Step, Map or Story could not be mistaken for a Grafana dashboard. The hop map reads as office versus plant at a glance. Giant type carries the hot number. There is no panel chrome.
 
-Build it. Draft only. Do not publish or share.
+Build it. Draft only. Do not publish or share. The visual bar in section 1 outranks speed. A plain but complete page is a failed build.

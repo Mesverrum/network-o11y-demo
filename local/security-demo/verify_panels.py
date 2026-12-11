@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 DASH = HERE / "dashboards"
-CTX = "marc-lab-oauth"
+CTX = "networko11ydev"
 DS = "grafanacloud-logs"
 
 SUBS = {

@@ -2,7 +2,7 @@
  "meta": {
   "title": "Halvorsen Motors SOC investigation console",
   "company": "Halvorsen Motors (fictional automaker, synthetic data)",
-  "stack": "marcnetterfield1.grafana.net",
+  "stack": "networko11ydev.grafana.net",
   "datasource": {
    "type": "loki",
    "uid": "grafanacloud-logs"

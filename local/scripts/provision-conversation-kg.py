@@ -1135,6 +1135,11 @@ def main() -> int:
     ap.add_argument("--wait", type=int, default=0)
     ap.add_argument("--wait-kg", type=int, default=120)
     ap.add_argument("--folder", default=FOLDER_UID)
+    ap.add_argument(
+        "--stack2",
+        action="store_true",
+        help="Use GRAFANA_URL_2 / GRAFANA_TOKEN_2 (networko11ydev)",
+    )
     args = ap.parse_args()
 
     specs = rule_specs()
@@ -1146,8 +1151,12 @@ def main() -> int:
         return 0
 
     env = load_env()
+    if args.stack2:
+        env["GRAFANA_URL"] = env.get("GRAFANA_URL_2") or ""
+        env["GRAFANA_TOKEN"] = env.get("GRAFANA_TOKEN_2") or ""
     if not env.get("GRAFANA_URL") or not env.get("GRAFANA_TOKEN"):
         raise SystemExit("Set GRAFANA_URL and GRAFANA_TOKEN in local/.env")
+    print(f"stack {urllib.parse.urlparse(env['GRAFANA_URL']).netloc}")
 
     if args.delete:
         if args.dry_run:

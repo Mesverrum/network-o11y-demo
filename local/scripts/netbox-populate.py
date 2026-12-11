@@ -36,6 +36,9 @@ REGION = {"name": "Lab Region", "slug": "lab-region", "description": "Synthetic 
 TENANT = {"name": "Network O11y Demo", "slug": "network-o11y-demo"}
 MANUFACTURER = {"name": "Nokia", "slug": "nokia"}
 PLATFORM = {"name": "SR Linux", "slug": "sr-linux"}
+# get_or_create does not update an existing type. Elevation images, part
+# number, and the ndx_* device fields are applied by import-ndx-device-type.py
+# and survive a later populate.
 DEVICE_TYPES = [
     {"model": "7220 IXR-D2L", "slug": "7220-ixr-d2l", "u_height": 1},
     {"model": "network-multitool", "slug": "network-multitool", "u_height": 1},
