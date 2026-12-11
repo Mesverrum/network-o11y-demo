@@ -142,8 +142,10 @@ Nothing was applied, and the `/opt` checkout was not written.
   (comments and MIB order only). Six ktranslate Deployments showed `configured`:
   the image did not change, but their `generation` went up by one, which means a
   field outside the pod template was normalized. Pod templates are unchanged and
-  no pod restarted. `ktranslate-snmp-test-hq` was not touched. A second
-  `kubectl diff` is clean.
+  no pod restarted. A second `kubectl diff` is clean.
+- **Deleted** the manual `ktranslate-snmp-test-hq` Deployment the same day (it duplicated
+  `srl-hq` polling). Manifest backup: `/root/fleet-render/test-hq-deploy-backup.yaml`
+  on the host. `ktranslate-snmp-srl-hq` stayed 1/1 with zero restarts.
 - The ktranslate running processes still have the old poller MIB list until their
   next restart. Pre-apply ConfigMap copy: `/root/fleet-render/pre-apply-pollers.yaml`.
 - With the live image substituted in the scratch copy, no Deployment differs.
@@ -165,4 +167,4 @@ Still to do:
 - Pages UX for listeners, the port registry and advanced options.
 - Apply per group on the host, in order branch2, branch1, hq, with a maintenance
   freeze around workshops. Blocked on the dirty checkout decision above.
-- Replace the manual `ktranslate-snmp-test-hq` Deployment.
+- Done: the manual `ktranslate-snmp-test-hq` Deployment was removed (see above).
