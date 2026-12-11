@@ -10,8 +10,8 @@ Two components, same five devices, no fork:
   stock   embedded snmp.yml only. Modules if_mib, system, ip_mib.
   custom  config_merge_strategy = "merge": the embedded config plus the three
           Nokia SR Linux modules converted from kentik/snmp-profiles
-          (fixtures/alloy-snmp/modules/nokia/). Only the Nokia modules are polled
-          here, so custom = vendor delta on top of stock.
+          (fixtures/alloy-snmp/modules/nokia/). Polls the stock modules AND the
+          Nokia modules, so custom = stock + vendor delta.
 
 Series are labelled collector="snmp_exporter" and snmp_variant="stock|custom" so
 they sit next to collector="ktranslate" on networko11ydev. Counters are converted
@@ -110,7 +110,7 @@ prometheus.exporter.snmp "stock" {{
 prometheus.exporter.snmp "custom" {{
   config                = {river_str(cfg)}
   config_merge_strategy = "merge"
-  targets = {target_list(NOKIA_MODULES, "custom")}
+  targets = {target_list(STOCK_MODULES + NOKIA_MODULES, "custom")}
 
   walk_param "lab" {{
     retries = 1

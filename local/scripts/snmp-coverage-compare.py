@@ -30,7 +30,9 @@ SOURCES = {
     "stock": 'collector="snmp_exporter",snmp_variant="stock"',
     "custom": 'collector="snmp_exporter",snmp_variant="custom"',
 }
-NOISE = re.compile(r"^(scrape_|snmp_scrape_|target_info$|otel_scope_)")
+# Exporter bookkeeping (not device telemetry), Prometheus recording rules (name contains ":"), and
+# Grafana's own alert series are excluded from every source.
+NOISE = re.compile(r"^(scrape_|snmp_scrape_|snmp_packet|snmp_request_in_flight|snmp_unexpected_pdu|target_info$|otel_scope_|GRAFANA_ALERTS$)")
 
 
 def q(ctx: str, expr: str) -> list[dict]:
@@ -46,7 +48,11 @@ def q(ctx: str, expr: str) -> list[dict]:
 def names(ctx: str, sel: str) -> dict[str, int]:
     # last_over_time bounds the lookback so only series written recently are counted.
     res = q(ctx, f'count by (__name__) (last_over_time({{{sel},snmp_target=~".+"}}[10m]))')
-    return {r["metric"]["__name__"]: int(float(r["value"][1])) for r in res if not NOISE.match(r["metric"]["__name__"])}
+    return {
+        r["metric"]["__name__"]: int(float(r["value"][1]))
+        for r in res
+        if not NOISE.match(r["metric"]["__name__"]) and ":" not in r["metric"]["__name__"]
+    }
 
 
 def per_device(ctx: str, sel: str) -> dict[str, int]:

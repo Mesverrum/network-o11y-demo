@@ -74,7 +74,7 @@ prometheus.exporter.snmp "custom" {
     {
       "name"         = "spine1",
       "address"      = "172.20.20.5",
-      "module"       = "nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
+      "module"       = "if_mib,system,ip_mib,nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
       "auth"         = "public_v2",
       "walk_params"  = "lab",
       "snmp_target"  = "spine1",
@@ -84,7 +84,7 @@ prometheus.exporter.snmp "custom" {
     {
       "name"         = "leaf1",
       "address"      = "172.20.20.9",
-      "module"       = "nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
+      "module"       = "if_mib,system,ip_mib,nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
       "auth"         = "public_v2",
       "walk_params"  = "lab",
       "snmp_target"  = "leaf1",
@@ -94,7 +94,7 @@ prometheus.exporter.snmp "custom" {
     {
       "name"         = "leaf2",
       "address"      = "172.20.20.10",
-      "module"       = "nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
+      "module"       = "if_mib,system,ip_mib,nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
       "auth"         = "public_v2",
       "walk_params"  = "lab",
       "snmp_target"  = "leaf2",
@@ -104,7 +104,7 @@ prometheus.exporter.snmp "custom" {
     {
       "name"         = "leaf-br1",
       "address"      = "172.20.20.6",
-      "module"       = "nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
+      "module"       = "if_mib,system,ip_mib,nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
       "auth"         = "public_v2",
       "walk_params"  = "lab",
       "snmp_target"  = "leaf-br1",
@@ -114,7 +114,7 @@ prometheus.exporter.snmp "custom" {
     {
       "name"         = "leaf-br2",
       "address"      = "172.20.20.3",
-      "module"       = "nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
+      "module"       = "if_mib,system,ip_mib,nokia_srlinux,nokia_srlinux_sensors,nokia_srlinux_ext",
       "auth"         = "public_v2",
       "walk_params"  = "lab",
       "snmp_target"  = "leaf-br2",
