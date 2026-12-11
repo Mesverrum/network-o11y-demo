@@ -136,3 +136,9 @@ tools/solarwinds-grafana-reference/*.env
 .DS_Store
 .DS_Store?
 *.docx
+
+# Workshop credentials export and isolated bench output (never commit)
+workshop_creds.csv
+bench/lgtm-victoria/results/
+bench/lgtm-victoria/.ssm-params.json
+bench/lgtm-victoria/.bench.tar.gz
