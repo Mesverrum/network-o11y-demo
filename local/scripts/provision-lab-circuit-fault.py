@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 from grafana_env import apply_grafana_aliases
+import colocated_ssm
 
 import argparse
 import base64
@@ -44,14 +45,6 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 ENV_PATH = ROOT / ".env"
 CATALOG = ROOT / "fixtures" / "lab-circuits.json"
-FILES = [
-    ROOT / "fixtures" / "lab-circuits.json",
-    ROOT / "scripts" / "lab-circuit-fault.sh",
-    ROOT / "scripts" / "lab-fault-webhook.py",
-    ROOT / "scripts" / "lab-fault-webhook.service",
-    ROOT / "scripts" / "lab-telemetry-emit.py",
-    ROOT / "scripts" / "lab-log.sh",
-]
 PROFILE, REGION = "mvr", "us-east-1"
 INSTANCE_TAG = "network-o11y-demo-colocated-lab"
 SG_ID = "sg-0d4a29db498435db0"
@@ -69,8 +62,6 @@ INHIBIT_NAME = "lab-circuit-parent-inhibits-child"
 PROM_DS = "grafanacloud-prom"
 REMOTE_ROOT = "/opt/network-o11y-demo/local"
 HOST_ENV = "/etc/lab-fault-webhook.env"
-UNIT_DST = "/etc/systemd/system/lab-fault-webhook.service"
-
 
 def load_env() -> dict[str, str]:
     env: dict[str, str] = {}
@@ -447,16 +438,8 @@ def ensure_apigw(http_origin: str, grafana_origin: str) -> str:
 
 
 def deploy_host(iid: str, token: str, dash_url: str) -> None:
-    chunks: list[str] = ["set -euo pipefail", f"mkdir -p {REMOTE_ROOT}/scripts {REMOTE_ROOT}/fixtures"]
-    for src in FILES:
-        rel = src.relative_to(ROOT).as_posix()
-        dest = f"{REMOTE_ROOT}/{rel}"
-        b64 = base64.b64encode(src.read_bytes()).decode()
-        chunks.append(f"echo {b64} | base64 -d > {dest}")
-        if dest.endswith(".sh") or dest.endswith(".py"):
-            chunks.append(f"chmod +x {dest}")
-            chunks.append(f"sed -i 's/\\r$//' {dest}")
-    service_b64 = base64.b64encode((ROOT / "scripts" / "lab-fault-webhook.service").read_bytes()).decode()
+    # Code and the unit come from the pushed ref; only the host env file is written here.
+    chunks: list[str] = colocated_ssm.git_sync_commands()
     env_lines = "\n".join(
         [
             f"LAB_FAULT_TOKEN={token}",
@@ -470,8 +453,6 @@ def deploy_host(iid: str, token: str, dash_url: str) -> None:
     env_b64 = base64.b64encode(env_lines.encode()).decode()
     chunks.extend(
         [
-            f"echo {service_b64} | base64 -d > {UNIT_DST}",
-            f"sed -i 's/\\r$//' {UNIT_DST}",
             f"echo {env_b64} | base64 -d > {HOST_ENV}",
             f"chmod 600 {HOST_ENV}",
             "systemctl daemon-reload",
@@ -482,7 +463,7 @@ def deploy_host(iid: str, token: str, dash_url: str) -> None:
             f"curl -sf http://127.0.0.1:{FAULT_PORT}/healthz || true",
         ]
     )
-    out = ssm_run(iid, chunks, timeout=180, label="deploy")
+    out = ssm_run(iid, chunks, timeout=600, label="deploy")
     print(out.strip()[-1500:] or "(host deploy ok)")
 
 

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Deploy Orb agent sidecar to colocated EC2 (dry-run SNMP → /opt/.../local/orb/out/).
 
-Uploads local/orb + orb scripts via SSM, then runs orb-up on the host.
+Git-syncs the host checkout to the pushed ref, then runs orb-up on the host.
 Does not run Orb on the laptop — use this when local resources are constrained.
 """
 from __future__ import annotations
 
-import base64
 import json
 import os
 import shutil
@@ -15,6 +14,8 @@ import sys
 import time
 from pathlib import Path
 
+import colocated_ssm
+
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / "local"
 PROFILE = os.environ.get("AWS_PROFILE", "mvr")
@@ -22,17 +23,6 @@ REGION = os.environ.get("AWS_REGION", "us-east-1")
 INSTANCE_TAG = "network-o11y-demo-colocated-lab"
 REMOTE_ROOT = "/opt/network-o11y-demo"
 
-# Files to sync (relative to repo root)
-BUNDLE = [
-    "local/orb/compose.yaml",
-    "local/orb/README.md",
-    "local/orb/out/.gitkeep",
-    "local/scripts/orb-up.sh",
-    "local/scripts/orb-down.sh",
-    "local/scripts/orb-render-config.py",
-    "local/scripts/softflowd.sh",
-    "local/scripts/sflow-config.sh",
-]
 
 
 def aws_cli() -> list[str]:
@@ -66,21 +56,6 @@ def instance_id() -> str:
     return out
 
 
-def b64_write(rel: str) -> list[str]:
-    src = ROOT / rel.replace("/", os.sep)
-    if not src.is_file():
-        raise FileNotFoundError(src)
-    data = base64.b64encode(src.read_bytes()).decode("ascii")
-    dest = f"{REMOTE_ROOT}/{rel}"
-    parent = str(Path(dest).parent).replace("\\", "/")
-    lines = [
-        f'mkdir -p "{parent}"',
-        f"echo {data} | base64 -d > \"{dest}\"",
-    ]
-    if rel.endswith(".sh"):
-        lines.append(f'chmod +x "{dest}"')
-    return lines
-
 
 def remote_script() -> str:
     # Env for orb-up on EC2 (fabric SNMP on clab bridge)
@@ -100,18 +75,12 @@ def remote_script() -> str:
         "DIODE_CLIENT_SECRET": os.environ.get("DIODE_CLIENT_SECRET", ""),
     }
     lines = [
-        "set -euo pipefail",
+        'echo "==> git sync host checkout"',
+        *colocated_ssm.git_sync_commands(),
         f"ROOT={REMOTE_ROOT}",
         "LAB=$ROOT/local",
         # Prefer creds already written on the host by netbox-colocated-bringup
         "if [[ -f $LAB/.env ]]; then set -a; source <(sed 's/\\r$//' $LAB/.env | grep -E '^(ORB_|DIODE_|NETBOX_)' || true); set +a; fi",
-        'echo "==> syncing Orb bundle"',
-    ]
-    for rel in BUNDLE:
-        lines.extend(b64_write(rel))
-    lines += [
-        "sed -i 's/\\r$//' $LAB/scripts/orb-*.sh $LAB/scripts/softflowd.sh $LAB/scripts/sflow-config.sh || true",
-        "chmod +x $LAB/scripts/softflowd.sh $LAB/scripts/sflow-config.sh || true",
         "mkdir -p $LAB/orb/out",
     ]
     for k, v in env_exports.items():
@@ -203,13 +172,11 @@ def remote_down_script() -> str:
 def remote_dry_diode_script() -> str:
     """Stop Diode mutating NetBox; keep Orb/pktvisor/OTLP. Populate stays the SoT."""
     lines = [
-        "set -euo pipefail",
+        *colocated_ssm.git_sync_commands(),
         f"LAB={REMOTE_ROOT}/local",
-        "mkdir -p $LAB/scripts $LAB/orb/out",
+        "mkdir -p $LAB/orb/out",
     ]
-    lines.extend(b64_write("local/scripts/orb-render-config.py"))
     lines += [
-        "sed -i 's/\\r$//' $LAB/scripts/orb-render-config.py || true",
         "python3 - <<'PY'",
         "from pathlib import Path",
         "import re",

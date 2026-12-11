@@ -10,7 +10,7 @@
 #
 # Inputs from the reconciler: GROUPS_DIR, LISTENERS_JSON, CHANGED_GROUPS, RESCAN_GROUPS,
 # REMOVED_GROUPS, SIDECAR_HASH. Operator env: REPO_ROOT (default /opt/network-o11y-demo),
-# APPLY_DRY_RUN=1 prints the plan and runs nothing.
+# APPLY_DRY_RUN=1 prints the plan and runs nothing. ALLOW_DIRTY=1 skips the clean-checkout check.
 #
 # Removed sites are reported, never deleted: deploy has no prune, so their Deployments stay
 # until someone removes them by hand.
@@ -34,6 +34,15 @@ run() {
 [[ -d "$LOCAL" ]] || { say "missing ${LOCAL}"; exit 1; }
 if [[ "$DRY" != "1" ]]; then
   command -v kubectl >/dev/null || { say "kubectl not found"; exit 1; }
+fi
+
+# Deploy only from a clean checkout of a pushed ref. Tracked edits on the host are how the
+# old /opt tree drifted from GitHub; sync with local/scripts/ssm-sync-colocated-git.py instead.
+if [[ "$DRY" != "1" && "${ALLOW_DIRTY:-0}" != "1" ]]; then
+  dirty="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no 2>/dev/null | wc -l)"
+  if [[ "$dirty" != "0" ]]; then
+    say "refusing: ${REPO_ROOT} has ${dirty} modified tracked files (ALLOW_DIRTY=1 to override)"; exit 1
+  fi
 fi
 
 # The lab reads these fixed paths. Refuse to run if the reconciler renders elsewhere.

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Deploy NetBox OSS + Diode + live Orb on colocated EC2 (self-contained; no laptop).
 
-Uploads bring-up scripts/plugin files via SSM, then runs netbox-colocated-bringup.sh.
+Git-syncs the host checkout to the pushed ref, then runs netbox-colocated-bringup.sh.
 UI access: SSM port-forward to localhost:8000 (see printed command).
 """
 from __future__ import annotations
 
-import base64
 import json
 import os
 import shutil
@@ -15,6 +14,8 @@ import sys
 import time
 from pathlib import Path
 
+import colocated_ssm
+
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / "local"
 PROFILE = os.environ.get("AWS_PROFILE", "mvr")
@@ -22,19 +23,6 @@ REGION = os.environ.get("AWS_REGION", "us-east-1")
 INSTANCE_TAG = "network-o11y-demo-colocated-lab"
 REMOTE_ROOT = "/opt/network-o11y-demo"
 
-BUNDLE = [
-    "local/netbox-oss/Dockerfile-Plugins",
-    "local/netbox-oss/plugin_requirements.txt",
-    "local/netbox-oss/docker-compose.override.colocated.yml",
-    "local/netbox-oss/configuration/plugins.py",
-    "local/netbox-oss/docker-compose.override.yml",
-    "local/scripts/netbox-colocated-bringup.sh",
-    "local/scripts/orb-up.sh",
-    "local/scripts/orb-down.sh",
-    "local/scripts/orb-render-config.py",
-    "local/orb/compose.yaml",
-    "local/orb/out/.gitkeep",
-]
 
 
 def aws_cli() -> list[str]:
@@ -82,33 +70,12 @@ def instance_id() -> str:
     return out
 
 
-def b64_lines(rel: str) -> list[str]:
-    src = ROOT / rel.replace("/", os.sep)
-    if not src.is_file():
-        raise FileNotFoundError(src)
-    data = base64.b64encode(src.read_bytes()).decode("ascii")
-    dest = f"{REMOTE_ROOT}/{rel}"
-    parent = str(Path(dest).parent).replace("\\", "/")
-    lines = [f'mkdir -p "{parent}"', f'echo {data} | base64 -d > "{dest}"']
-    if rel.endswith(".sh"):
-        lines.append(f'chmod +x "{dest}"')
-        lines.append(f"sed -i 's/\\r$//' \"{dest}\"")
-    if rel.endswith(".py"):
-        lines.append(f"sed -i 's/\\r$//' \"{dest}\" || true")
-    return lines
-
 
 def remote_script() -> str:
-    lines = [
-        "set -euo pipefail",
-        f"ROOT={REMOTE_ROOT}",
-        'echo "==> syncing NetBox/Orb/Diode bundle"',
-    ]
-    for rel in BUNDLE:
-        lines.extend(b64_lines(rel))
+    lines = ['echo "==> git sync host checkout"', *colocated_ssm.git_sync_commands()]
     lines += [
+        f"ROOT={REMOTE_ROOT}",
         "mkdir -p $ROOT/local/orb/out $ROOT/local/netbox-oss/configuration",
-        "sed -i 's/\\r$//' $ROOT/local/scripts/*.sh $ROOT/local/scripts/*.py || true",
         'echo "==> running netbox-colocated-bringup.sh (NetBox build + Diode + Orb live)"',
         "bash $ROOT/local/scripts/netbox-colocated-bringup.sh",
     ]

@@ -40,6 +40,20 @@ local/.pr-bodies/
 local/.ref-KtransToGrafana/
 local/.ref-snmp-profiles/
 local/clab-srl-local/
+# Colocated host runtime. The host checkout is reset + `git clean`ed on every sync
+# (local/scripts/colocated_ssm.py); anything generated there must be ignored here.
+local/clab-*/
+.kube/
+local/.kube/
+local/dnsmasq/hosts.generated.conf
+local/dnsmasq/upstream.conf
+local/alloy/*.generated.alloy
+local/alloy/device-join.yml
+local/alloy/module-tiers.yaml
+local/alloy/sysobjectid-index.yaml
+local/alloy/snmp-stock.yml
+local/alloy/snmp-targets-*.yml
+local/topology-exporter/topology-exporter-linux-amd64
 local/netbox-oss/netbox-docker/
 local/orb/out/
 local/orb/agent.generated.yaml

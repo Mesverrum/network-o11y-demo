@@ -25,7 +25,7 @@ NAMESPACE = "network-lab"
 DEFAULT_KTRANSLATE_IMAGE = "quay.io/kentik/ktranslate:latest"
 # Set from KTRANSLATE_IMAGE in local/.env inside main(). Unset means upstream latest.
 KTRANSLATE_IMAGE = DEFAULT_KTRANSLATE_IMAGE
-STATE_HOST_PATH = "/opt/network-o11y-demo/local/state"
+STATE_HOST_PATH = str(LOCAL / "state")
 # hostNetwork pods cannot share host ports — avoid RollingUpdate (stuck Pending duplicates).
 HOST_NETWORK_STRATEGY = """  strategy:
     type: Recreate
@@ -69,6 +69,10 @@ def run_generate_groups() -> None:
 
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def read_optional(path: Path, default: str) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else default
 
 
 def load_ktrans_host() -> str:
@@ -487,8 +491,9 @@ def flow_dns_manifest(host: str) -> str:
     dnsmasq = LOCAL / "dnsmasq"
     files = {
         "dnsmasq.conf": k8s_dnsmasq_conf(read_text(dnsmasq / "dnsmasq.conf")),
-        "hosts.generated.conf": read_text(dnsmasq / "hosts.generated.conf"),
-        "upstream.conf": read_text(dnsmasq / "upstream.conf"),
+        # Written by refresh-flow-dns.sh from state/; absent on a fresh checkout.
+        "hosts.generated.conf": read_optional(dnsmasq / "hosts.generated.conf", "# pending refresh-flow-dns\n"),
+        "upstream.conf": read_optional(dnsmasq / "upstream.conf", "# pending refresh-flow-dns\n"),
         "extra-hosts.conf": read_text(dnsmasq / "extra-hosts.conf"),
     }
     cm_data = ""
