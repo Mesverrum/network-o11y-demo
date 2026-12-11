@@ -71,7 +71,7 @@ ALLOWED_IMAGE_PREFIXES = tuple(
     p.strip()
     for p in os.environ.get(
         "ALLOWED_IMAGE_PREFIXES",
-        "kentik/ktranslate:,ghcr.io/mesverrum/ktranslate:,srl-local/ktranslate:,grafana/alloy:",
+        "kentik/ktranslate:,ghcr.io/mesverrum/ktranslate:,srl-local/ktranslate:,grafana/alloy:,srl-local/alloy:",
     ).split(",")
     if p.strip()
 )

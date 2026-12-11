@@ -9,6 +9,7 @@ export const ALLOWED_IMAGE_PREFIXES = [
   'ghcr.io/mesverrum/ktranslate:',
   'srl-local/ktranslate:',
   'grafana/alloy:',
+  'srl-local/alloy:',
 ] as const;
 
 export const KTRANSLATE_PRESETS = [

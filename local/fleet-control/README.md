@@ -89,10 +89,11 @@ Imported 2026-12-10 from the colocated host (repo HEAD `2103df2`): `ktrans_site_
 Those pipelines match `role="ktrans-sidecar"`, so nothing deploys until a
 collector registers with that role.
 
-Note: the `ktrans_engine_default` pipeline still holds the test policy from
-the first networko11ydev test (`kentik/ktranslate:v2`). It does not match the
-lab image. Replace it with `--engine-ktranslate` / `--engine-alloy` before any
-sidecar registers against it.
+Engine policy: `ktrans_engine_default` was set on 2026-12-11 to
+`srl-local/ktranslate:oplog-fix` and `srl-local/alloy:network-dev`, the images
+the colocated k3s Deployments run. Bare `srl-local/...` names are required:
+the reconciler allowlist is a prefix match. `srl-local/alloy:` was added to the
+allowlist for this.
 
 ## Still to do
 
