@@ -281,6 +281,45 @@ def cmd_export(args):
     return 0
 
 
+def cmd_rescan(args):
+    """Bump rescan_nonce on one site pipeline. The sidecar re-runs discovery for that site.
+
+    Reads the live pipeline from Fleet and changes only rescan_nonce, so targets, ports and
+    revision are untouched. Dry run unless --apply.
+    """
+    if not SITE_RE.match(args.site):
+        raise SystemExit(f"site {args.site!r} is not a DNS label")
+    name = "ktrans_site_" + args.site.replace("-", "_")
+    token = load_token()
+    status, body = call(token, "ListPipelines", {})
+    if status != 200:
+        print(f"ListPipelines HTTP {status}: {body}")
+        return 1
+    target = next((p for p in body.get("pipelines", []) if p.get("name") == name), None)
+    if target is None:
+        raise SystemExit(f"no pipeline named {name} on {FLEET_BASE}")
+    contents = target.get("contents", "")
+    m = re.search(r"rescan_nonce:\s*(\d+)", contents)
+    if not m:
+        raise SystemExit(f"{name} has no rescan_nonce; refusing to guess")
+    cur = int(m.group(1))
+    new_contents = re.sub(r"rescan_nonce:\s*\d+", f"rescan_nonce: {cur + 1}", contents, count=1)
+    print(f"{name}: rescan_nonce {cur} -> {cur + 1}")
+    if not args.apply:
+        print("dry run (pass --apply to write)")
+        return 0
+    payload = {"pipeline": {
+        "name": name,
+        "contents": new_contents,
+        "matchers": target.get("matchers", []),
+        "enabled": target.get("enabled", True),
+        "config_type": target.get("configType") or target.get("config_type") or "CONFIG_TYPE_ALLOY",
+    }}
+    status, body = call(token, "UpsertPipeline", payload)
+    print(f"UpsertPipeline {name}: HTTP {status}" + ("" if status == 200 else f" {body}"))
+    return 0 if status == 200 else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -296,8 +335,12 @@ def main(argv=None):
     sub.add_parser("list")
     ex = sub.add_parser("export-sites", help="write sites.json and listeners.json from Fleet state")
     ex.add_argument("--out-dir", required=True)
+    rs = sub.add_parser("rescan", help="bump a site's rescan_nonce so the sidecar reruns discovery")
+    rs.add_argument("site", help="site id, e.g. srl-hq")
+    rs.add_argument("--apply", action="store_true", help="write to Fleet (default: dry run)")
     args = ap.parse_args(argv)
-    handlers = {"plan": cmd_plan, "import": cmd_import, "list": cmd_list, "export-sites": cmd_export}
+    handlers = {"plan": cmd_plan, "import": cmd_import, "list": cmd_list,
+                "export-sites": cmd_export, "rescan": cmd_rescan}
     return handlers[args.cmd](args)
 
 
