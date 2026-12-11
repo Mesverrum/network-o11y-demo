@@ -3,6 +3,12 @@ services:
     image: ${ORB_AGENT_IMAGE:-netboxlabs/orb-agent:latest}
     container_name: orb-agent
     restart: unless-stopped
+    # orb-agent logs are shipped over OTLP and also kept in Docker json-file; cap the local copy.
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     # Host networking: reach clab mgmt IPs + Alloy :4317/:4318 without DNS hacks.
     network_mode: host
     user: "0:0"
