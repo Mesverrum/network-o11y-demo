@@ -250,6 +250,37 @@ def cmd_list(args):
     return 0
 
 
+def cmd_export(args):
+    """Write the sidecar's view of Fleet state: sites.json and listeners.json.
+
+    Reads the pipeline contents back from Fleet and parses them with the sidecar's
+    own functions. Nothing here is typed by hand. The output has no credentials.
+    """
+    token = load_token()
+    status, body = call(token, "ListPipelines", {})
+    if status != 200:
+        print(f"ListPipelines HTTP {status}: {body}")
+        return 1
+    sites, listeners = {}, []
+    for p in body.get("pipelines", []):
+        name = str(p.get("name", ""))
+        content = p.get("contents", "")
+        if name.startswith("ktrans_site_"):
+            _, parsed, _ = R.extract_desired(content)
+            for site, spec in parsed.items():
+                if site in sites:
+                    raise SystemExit(f"site {site!r} is declared by more than one pipeline")
+                sites[site] = spec
+        elif name.startswith("ktrans_listener_"):
+            listeners.extend(R.extract_listeners(content))
+    out = pathlib.Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "sites.json").write_text(json.dumps(sites, indent=2, sort_keys=True, default=str), encoding="utf-8")
+    (out / "listeners.json").write_text(json.dumps(listeners, indent=2, default=str), encoding="utf-8")
+    print(f"exported {len(sites)} sites ({sorted(sites)}) and {len(listeners)} listeners to {out}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -263,8 +294,11 @@ def main(argv=None):
         if name == "import":
             p.add_argument("--apply", action="store_true", help="write to Fleet (default: dry run)")
     sub.add_parser("list")
+    ex = sub.add_parser("export-sites", help="write sites.json and listeners.json from Fleet state")
+    ex.add_argument("--out-dir", required=True)
     args = ap.parse_args(argv)
-    return {"plan": cmd_plan, "import": cmd_import, "list": cmd_list}[args.cmd](args)
+    handlers = {"plan": cmd_plan, "import": cmd_import, "list": cmd_list, "export-sites": cmd_export}
+    return handlers[args.cmd](args)
 
 
 if __name__ == "__main__":

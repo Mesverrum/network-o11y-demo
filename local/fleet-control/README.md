@@ -96,11 +96,34 @@ sidecar registers against it.
 
 ## Still to do
 
-- Render-only diff on the host with the full live files (the snapshot used
-  here strips credentials, so `SNMP_*` and `TRAP_COMMUNITY` always differ).
-  Routing keys already match: targets, ports, site, discovery threads and poll
-  interval.
-- Apply per group on the host, in order branch2, branch1, hq, with a maintenance
-  freeze around workshops.
-- Replace the manual `ktranslate-snmp-test-hq` Deployment.
+### Render-only check on the colocated host (done 2026-12-10)
+
+`sidecar/render_check.py` runs one reconciler pass in render mode against
+scratch directories. Fleet state is exported with `fleet_ctl.py export-sites`.
+The host never gets the Fleet token, and the check writes only to a folder in
+`/root`.
+
+Result: all three sites render, the listeners are valid, the port registry is
+clean, and the routing keys (`TARGETS`, ports, `SITE`, discovery threads, poll
+interval, `GROUP`, `DISCOVERY_SOURCE`) match the live files. The key set also
+matches exactly. Caveat: credential keys are copied from the live files, so
+they always match. The meaningful checks are the Fleet-owned keys and the key set.
+
+Host findings that block an apply:
+- The host checkout is at `2103df2`, 17 commits behind `origin/main`. It has
+  274 modified tracked files (not yet classified). A `git pull` or reset would
+  overwrite that work, so the fleet-control code must reach the host in a
+  separate folder, not through git.
+- `local/listeners.json` is absent on the host, so the generator uses its
+  built-in defaults. The Fleet listeners match those defaults.
+- `ktranslate-snmp-test-hq` is still running as the manual test Deployment, next
+  to the real `ktranslate-snmp-srl-{hq,branch1,branch2}`.
+- The `k3s` apply path runs the host's own `generate-k8s-telemetry.py`, which is
+  the modified working tree. Before any apply, compare its output with origin
+  in a scratch copy.
+
+Still to do:
 - Pages UX for listeners, the port registry and advanced options.
+- Apply per group on the host, in order branch2, branch1, hq, with a maintenance
+  freeze around workshops. Blocked on the dirty checkout decision above.
+- Replace the manual `ktranslate-snmp-test-hq` Deployment.
