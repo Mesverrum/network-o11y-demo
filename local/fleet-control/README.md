@@ -132,7 +132,12 @@ Nothing was applied, and the `/opt` checkout was not written.
   `docker.io/srl-local/ktranslate:oplog-fix`, set by hand with `kubectl set` and
   `kubectl patch` (managed-fields managers `kubectl-set` and `kubectl-patch`).
   `apply -k` from the generator would roll every ktranslate pod back to upstream
-  latest. Fix the generator to read `KTRANSLATE_IMAGE` before any apply.
+  latest. Fixed in `524347d`: the generator now reads `KTRANSLATE_IMAGE` from
+  `.env` and falls back to upstream latest when it is unset.
+  **Before any apply:** the host `.env` still says `quay.io/kentik/ktranslate:latest`.
+  Set it to `docker.io/srl-local/ktranslate:oplog-fix` first. That is a write to the
+  live host, so it needs an explicit go. Verified in a scratch copy with the
+  override set: no Deployment or image line differs from live.
 - With the live image substituted in the scratch copy, no Deployment differs.
   The flow, sFlow, syslog and SNMP Deployments match live exactly.
 - The flow-dns and gnmic ConfigMaps match live once the host `dnsmasq/` is used.
