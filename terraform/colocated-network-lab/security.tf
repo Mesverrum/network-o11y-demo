@@ -1,7 +1,8 @@
 resource "aws_security_group" "lab_host" {
   count       = local.lab_count
   name        = "${var.project_tag}-colocated-network-lab"
-  description = "Colocated ContainerLab + k3s ktranslate-golden (SSM; OTLP egress; optional NetBox UI)"
+  # Do not reword: a changed description forces SG replacement (destroy/recreate under a live instance).
+  description = "Colocated ContainerLab + k3s ktranslate-golden (SSM; OTLP egress)"
   vpc_id      = var.vpc_id
 
   # NetBox UI via public NLB (client IP preserved).
@@ -62,5 +63,11 @@ resource "aws_security_group" "lab_host" {
 
   tags = {
     Name = "${var.project_tag}-colocated-network-lab"
+  }
+
+  # The live lab's ingress was tuned by hand (dev hub app on 3000, operator CIDRs). The rules above
+  # seed a new stack; on an existing one Terraform leaves them alone instead of revoking the extras.
+  lifecycle {
+    ignore_changes = [description, ingress]
   }
 }

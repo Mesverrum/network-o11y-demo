@@ -22,6 +22,12 @@ resource "aws_lb" "netbox_ui" {
     Name = "${var.project_tag}-netbox-ui"
     role = "netbox-ui"
   }
+
+  # The live NLB was created as network-o11y-netbox-ui. A rename replaces the NLB and changes the
+  # public DNS name that Grafana Cloud Infinity datasources point at.
+  lifecycle {
+    ignore_changes = [name]
+  }
 }
 
 resource "aws_lb_target_group" "netbox_ui" {
@@ -44,6 +50,10 @@ resource "aws_lb_target_group" "netbox_ui" {
 
   tags = {
     Name = "${var.project_tag}-netbox-ui"
+  }
+
+  lifecycle {
+    ignore_changes = [name]
   }
 }
 
