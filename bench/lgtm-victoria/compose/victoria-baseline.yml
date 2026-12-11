@@ -1,0 +1,72 @@
+name: sb-victoria
+
+services:
+  vmstorage:
+    image: ${VMSTORAGE_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:8482"
+      - "-vminsertAddr=:8400"
+      - "-vmselectAddr=:8401"
+    volumes:
+      - ${DATA_A}/vmstorage:/storage
+    labels:
+      bench.signal: metrics
+
+  vminsert:
+    image: ${VMINSERT_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageNode=vmstorage:8400"
+      - "-replicationFactor=1"
+      - "-httpListenAddr=:8480"
+    ports:
+      - "127.0.0.1:8480:8480"
+    depends_on:
+      - vmstorage
+    labels:
+      bench.signal: metrics
+
+  vmselect:
+    image: ${VMSELECT_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageNode=vmstorage:8401"
+      - "-replicationFactor=1"
+      - "-httpListenAddr=:8481"
+    ports:
+      - "127.0.0.1:8481:8481"
+    depends_on:
+      - vmstorage
+    labels:
+      bench.signal: metrics
+
+  vl:
+    image: ${VLOGS_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:9428"
+    volumes:
+      - ${DATA_A}/vlogs:/storage
+    ports:
+      - "127.0.0.1:9428:9428"
+    labels:
+      bench.signal: logs
+
+  vt:
+    image: ${VTRACES_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:10428"
+    volumes:
+      - ${DATA_A}/vtraces:/storage
+    ports:
+      - "127.0.0.1:10428:10428"
+    labels:
+      bench.signal: traces

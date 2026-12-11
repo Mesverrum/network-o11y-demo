@@ -5,7 +5,7 @@
   "blocks": [
     {
       "type": "markdown",
-      "content": "This is the ktranslate customer demo as one Pathfinder guide. About 15 minutes.\n\nYou will see device health, interface traffic, routing, syslog, and conversations in the same Grafana Cloud stack you already use for apps. Then you will ask Assistant whether the network is involved **before** anyone pages a network SME.\n\nNetwork engineers like to call that **mean time to innocence**.\n\nIf a customer wants a full SolarWinds replacement plan, NCM, IPAM, or custom MIB work, pause and post in **#sme-network**."
+      "content": "This is the ktranslate customer demo as one Pathfinder guide. About 15 minutes.\n\nYou will see device health, interface traffic, routing, syslog, and conversations in the same Grafana Cloud stack you already use for apps. Then you will ask Assistant whether the network is involved **before** anyone pages a network SME.\n\nNetwork engineers like to call that **mean time to innocence**.\n\nIf a customer wants a full SolarWinds replacement plan or custom MIB work, pause and post in **#sme-network**. NCM / IPAM has a board (**NetBox + Ansible — change management**). NetBox and Ansible are open-source third-party tools, not Grafana products — say so every time you show it. It is an example of Grafana working next to tools in their ecosystem."
     },
     {
       "type": "section",
@@ -33,7 +33,7 @@
             {
               "id": "c",
               "text": "ktranslate replaces NCM and IPAM.",
-              "hint": "Those are a different project. Post in #sme-network."
+              "hint": "It does not, and it will not. NCM / IPAM is NetBox + Ansible — open-source third-party tools, not Grafana products. The change-management board is an example of Grafana showing their output next to device health."
             },
             {
               "id": "d",
@@ -167,6 +167,27 @@
           "action": "popout",
           "targetvalue": "sidebar",
           "content": "Dock the guide again when you are done with Assistant."
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "title": "If they ask about NCM / IPAM (third-party tools, not Grafana)",
+      "blocks": [
+        {
+          "type": "markdown",
+          "content": "**Say this first:** NetBox and Ansible are **not Grafana products**. NetBox is an open-source IPAM / DCIM tool (NetBox Labs); Ansible is Red Hat's open-source automation tool. The customer runs them. Grafana is not an NCM or an IPAM and will not be. This board is an example of Grafana working next to tools in their ecosystem — not something we implement, host, or sell."
+        },
+        {
+          "type": "interactive",
+          "action": "navigate",
+          "reftarget": "/d/lab-netbox-ansible-ncm",
+          "content": "Open **NetBox + Ansible — change management (NCM, third-party tools)**. Only if they ask. The top-left panel repeats the disclaimer — leave it on screen.",
+          "verify": "on-page:/d/lab-netbox-ansible-ncm"
+        },
+        {
+          "type": "markdown",
+          "content": "Name the owner of each row as you go. **NetBox (third-party)** holds IPAM and inventory — top row, read live from its REST API with Infinity. **Ansible (third-party)** pushes NetBox + git intent every 15 minutes and checks drift every 5 — middle row, shipped to Grafana as OTLP logs and metrics. The bottom row is **the Grafana part**: the port, BGP session and syslog on the same time axis. Orange markers are a bad Ansible change. Purple markers are a CLI edit. A clean golden run changes nothing.\n\nTwo stories, not one. **Bad Ansible change:** **Run a change now → Bad change**. An Ansible playbook on the lab host (not a Grafana feature) commits a wrong change. Close the confirmation tab. Within a minute the port goes down and the NetBox journal gets a warning. It remediates itself in about 7 minutes, or click **Remediate the Ansible change**. **CLI edit:** **CLI edit: rewrite the leaf2 uplink description**. Nobody ran Ansible — `sr_cli` typed a new description. Drift flags `leaf2` and the port stays up. It restores itself in about 8 minutes, or click **Restore the CLI edit**.\n\nIf they ask whether Grafana *supports* NetBox or Ansible: Grafana reads any REST API with Infinity and ingests OTLP from anything. We do not ship, support, or configure either tool — that is a partner or services conversation. Post in **#sme-network**."
         }
       ]
     }

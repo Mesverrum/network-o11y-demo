@@ -8,6 +8,17 @@ Reference for visual and structural consistency in a **ktranslate-based Network 
 
 **Portability:** Assumes ktranslate (`kentik_snmp_*`, `kentik_ping_*`). Does not assume specific hostnames, panel IDs, dashboard UIDs, or vendor MIBs unless labeled as examples.
 
+## Workshop stack: prometheus-evvlab
+
+Apply this section only when Prometheus is **prometheus-evvlab** (uid `afzqa2cuhdwqod`) or Loki is **loki-evvlab** (uid `efzqc7y3kjbb4d`). On every other stack, skip it. This is the one place a datasource uid is named.
+
+- Do not filter on `tags_snmp_group` or `provider`. Those labels are not on this feed. Site is `site="kntpin"`. Job is `ktranslate-polling`.
+- Syslog and traps are Loki `{job="syslog"}`. `severity` is already a label. Do not use `{service_name=~"ktranslate.*"}` and do not `| json` the line.
+- Interface down is the sample `kentik_snmp_if_OperStatus == 2`. The string label `if_OperStatus="down"` is the same fact. `lowerLayerDown` is `== 7`.
+- Interface bits stay `(kentik_snmp_ifHCInOctets{...}) * 8 / 60`. Do not use `rate()`.
+- ONT, PON, and subscriber rows are not in the poll. They are the inventory join on dashboard `evv-access-enrichment`: `parent_device`, `parent_port`, `ont`, `subscriber`, `inventory_source="inventory-join"`.
+- Copy **04. Network Device Details** into the signed-in user's folder with **Save as** so Grafana assigns a new UID. Do not overwrite `ktranslate-device-details`. **Network Observability** and **EVV Lab Network** are master copies.
+
 ---
 
 ## Conventions used in this document

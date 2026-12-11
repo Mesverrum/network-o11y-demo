@@ -1,0 +1,63 @@
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: info
+
+common:
+  path_prefix: /loki
+  replication_factor: 3
+  compactor_address: http://loki-backend:3100
+  ring:
+    kvstore:
+      store: memberlist
+    instance_addr: ${INSTANCE_ADDR}
+    instance_port: 9096
+  storage:
+    s3:
+      region: __REGION__
+      bucketnames: __BUCKET__
+      s3forcepathstyle: false
+
+memberlist:
+  join_members:
+    - loki-write-a:7946
+    - loki-write-b:7946
+    - loki-write-c:7946
+    - loki-read:7946
+    - loki-backend:7946
+  bind_addr: ["0.0.0.0"]
+  bind_port: 7946
+  abort_if_cluster_join_fails: false
+
+schema_config:
+  configs:
+    - from: "2024-01-01"
+      store: tsdb
+      object_store: s3
+      schema: v13
+      index:
+        prefix: loki_index_
+        period: 24h
+
+storage_config:
+  tsdb_shipper:
+    active_index_directory: /loki/index
+    cache_location: /loki/index-cache
+
+ingester:
+  wal:
+    enabled: true
+    dir: /loki/wal
+
+limits_config:
+  ingestion_rate_mb: 256
+  ingestion_burst_size_mb: 512
+  per_stream_rate_limit: 64MB
+  per_stream_rate_limit_burst: 128MB
+  max_streams_per_user: 100000
+  reject_old_samples: false
+  allow_structured_metadata: true
+  retention_period: 168h
+  volume_enabled: true

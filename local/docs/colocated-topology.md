@@ -59,6 +59,14 @@ python3 local/scripts/netbox-populate.py --profile colocated
 
 That overlay creates HQ / Branch 1 / Branch 2 sites, spine/leaf/branch-edge/client roles, four EVPN clients, IPAM prefixes, HQ fabric cables (`lab-fabric`), access attach (`lab-access`), and WAN circuits `WAN-HQ-BR1` / `WAN-HQ-BR2` (`lab-wan` SMF to circuit terminations). Re-run is idempotent and prunes same-name Orb ghosts at site `network-lab` (Diode identity is name+site until Orb is redeployed without a default site).
 
+Relationship read (outside the exporter binary; same edge fields as `network_topology_edge_info`):
+
+```bash
+python3 local/topology-exporter/netbox_source.py
+```
+
+Cables and circuit terminations come from the NetBox API. A patch panel is included only when the native trace already continues from its front port to its rear port. A trace that stops is published incomplete. Direct device-to-device pairs can be proposed to the cable API later. Pass-through ports are never write candidates.
+
 ## Talk track
 
 1. **HQ** — dual-homed leaves, EVPN MAC-VRF, client1↔client2 traffic (same as laptop demo).

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a6-enrichment",
+  "title": "6. Child ports behind a down uplink",
+  "blocks": [
+    {
+      "id": "a6-goal",
+      "type": "markdown",
+      "content": "### Goal\nThe SNMP poll already knows the port. A `.0` subinterface is the child, and the physical port in front of it is the parent. The same inhibit you already saw holds the child notification while that parent is down. There is no subscriber spreadsheet on this stack."
+    },
+    {
+      "id": "a6-before",
+      "type": "markdown",
+      "content": "Open the enrichment board and read who is held."
+    },
+    {
+      "id": "a6-sec-board",
+      "type": "section",
+      "title": "Read who is held",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a6-open-board",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/d/evv-access-enrichment",
+          "verify": "on-page:/d/evv-access-enrichment",
+          "content": "Go to **EVV access enrichment**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a6-uplinks",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Uplinks down']",
+          "content": "The customers on this board are not a subscriber spreadsheet. That sheet was on the Metronet stack and it is not loaded here. **Uplinks down** is how many physical ports the Clos poll says are down right now. Read the number on the screen."
+        },
+        {
+          "id": "a6-tree",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid*='Panel header Access tree']",
+          "content": "The wide table is the physical ports the poll says are down. There is no OLT or subscriber join on this stack. Read a row as device and port."
+        },
+        {
+          "id": "a6-held-n",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Downstream held']",
+          "content": "**Downstream held** is a `.0` subinterface whose physical parent is also down. Read the number on the screen. The child stays down. The notification is what the link-down rule holds."
+        },
+        {
+          "id": "a6-held-table",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Held by the down uplink']",
+          "content": "**Held by the down uplink** is those child interfaces."
+        },
+        {
+          "id": "a6-still-n",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Downstream still notifying']",
+          "content": "**Downstream still notifying** is a down subinterface whose physical parent is up. Read the number on the screen. A down child with a healthy parent is still its own notification."
+        },
+        {
+          "id": "a6-still-table",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Still a ticket']",
+          "content": "**Still a ticket** is that same set, as a table."
+        }
+      ]
+    },
+    {
+      "id": "a6-quiz",
+      "type": "quiz",
+      "completionMode": "correct-only",
+      "shuffle": true,
+      "question": "A down subinterface is still notifying. What is true?",
+      "choices": [
+        {
+          "id": "a",
+          "correct": false,
+          "hint": "A .0 child behind a down physical port is held. It does not notify on its own.",
+          "text": "It sits behind a down physical port, so it should have been held"
+        },
+        {
+          "id": "b",
+          "correct": true,
+          "text": "Its physical parent is up, so the child is still its own notification"
+        },
+        {
+          "id": "c",
+          "correct": false,
+          "hint": "The inhibit holds children of the down physical port. It does not silence every port on the device.",
+          "text": "The down port holds every interface on the device"
+        }
+      ]
+    }
+  ]
+}

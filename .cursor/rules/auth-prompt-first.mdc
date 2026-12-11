@@ -11,9 +11,12 @@ The operator uses **two browser sessions**. The default/personal session has **n
 
 - `aws sso login` (profile `mvr` or otherwise)
 - Grafana / `gcx login` / Cloud OAuth
-- Any CLI that opens a browser for auth
 
 **Stop and prompt in this chat.** Do not run the command yet. Say what needs auth and wait for an explicit go-ahead.
+
+## GitHub is the exception
+
+Work and personal share one GitHub account. `gh auth login` / `gh auth refresh` may open the browser without asking. Still put the one-time code in chat if the command prints one.
 
 ## After they say go
 

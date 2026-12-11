@@ -72,6 +72,10 @@ Services: `alloy`, `gnmic`, `ktranslate_snmp_srl-hq`, `ktranslate_flow`, `ktrans
 - Devices: `network_topology_device_info` (optional topology_exporter; `tester_id` from `LAB_TESTER_ID`)
 - Edges: `network_topology_edge_info` (gnmic LLDP YANG → Alloy remap; stock SRL SNMP has no LLDP rem-table)
 
+## NetBox + Ansible NCM slice (colocated)
+
+`local/ansible/` — NetBox dynamic inventory → `nokia.srlinux.config` over JSON-RPC `:443`; `runner.py` ships OTLP logs/metrics (`service_name=ansible-runner`, `ansible_*` gauges) to Alloy `:4318` and writes NetBox journal entries. Loop: golden every 15m, drift every 5m, a catalogued **bad change** on a branch leaf (`leaf-br2 ethernet-1/1` typo / `leaf-br1` peer-as) ~hourly with auto-remediation. Dashboard `lab-netbox-ansible-ncm` + alerts `Network Lab / ncm`; webhook `/v1/ansible/*`. SSM: `python3 local/scripts/ssm-ansible-demo.py prep|benign|drift|bad|remediate|loop-start`. Big-tent framing only — see `local/ansible/README.md`.
+
 ## Deferred in local/
 
-Ansible, full 2-spine/3-leaf Clos, local LGTM stack.
+Full 2-spine/3-leaf Clos, local LGTM stack.

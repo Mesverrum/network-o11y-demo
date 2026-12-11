@@ -321,6 +321,7 @@ tiers:
   - juniper_ex_switches_ext
   - juniper_mx_router_ext
   - juniper_qfx_switches_ext
+  - juniper_rpm
   - juniper_srx_firewalls_ext
   - kyocera_printer_ext
   - lenovo_rackswitch_ext

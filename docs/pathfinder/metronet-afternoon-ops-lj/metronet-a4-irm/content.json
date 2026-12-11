@@ -1,0 +1,172 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a4-irm",
+  "title": "4. Who gets notified",
+  "blocks": [
+    {
+      "id": "a4-goal",
+      "type": "markdown",
+      "content": "### Goal\nGrouping and inhibition decide the notification. The receiver on this stack is the **Lab network** contact point. It is a webhook to this stack's own health URL. It does not page a person, and it does not enter an on-call ladder. There is no Commerce Critical chain here."
+    },
+    {
+      "id": "a4-before-chain",
+      "type": "markdown",
+      "content": "Open contact points and find Lab network."
+    },
+    {
+      "id": "a4-sec-chain",
+      "type": "section",
+      "title": "Open the Lab network contact point",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a4-open-esc",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/notifications",
+          "verify": "on-page:/alerting/notifications",
+          "content": "Go to **Contact points**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a4-critical",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "a:contains('Lab network')",
+          "requirements": [
+            "exists-reftarget",
+            "on-page:/alerting/notifications"
+          ],
+          "skippable": true,
+          "tooltip": "Highlights the contact point.",
+          "content": "Find **Lab network**. It is a webhook. The URL is this stack's `/api/health`. A failed delivery on that webhook is expected. It does not page anyone. Do not add a second receiver."
+        }
+      ]
+    },
+    {
+      "id": "a4-before-sched",
+      "type": "markdown",
+      "content": "Open the notification policy and read the lab route."
+    },
+    {
+      "id": "a4-sec-sched",
+      "type": "section",
+      "title": "Open the lab route",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a4-open-sched",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/routes",
+          "verify": "on-page:/alerting/routes",
+          "content": "Go to **Notification policies**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a4-primary",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "a:contains('Lab network')",
+          "requirements": [
+            "exists-reftarget",
+            "on-page:/alerting/routes"
+          ],
+          "skippable": true,
+          "tooltip": "Highlights the lab route.",
+          "content": "The nested route matches `demo=evvlab-network` and sends to **Lab network**. It groups by alert name and device, waits 30 seconds, and does not continue to the parent policy. That is the whole ladder on this stack."
+        }
+      ]
+    },
+    {
+      "id": "a4-read",
+      "type": "markdown",
+      "content": "A link-down grouped by device, with the `.0` children inhibited, is what that route would hand to a person. On this stack it hands that payload to a webhook. IRM alert groups stay empty for these rules because nothing here creates an IRM integration. Do not go looking for Commerce Critical, Commerce Primary, or an escalation timeline. They are not loaded."
+    },
+    {
+      "id": "a4-before-timeline",
+      "type": "markdown",
+      "content": "Open Link down and read the firing instances. That is the payload the route would send."
+    },
+    {
+      "id": "a4-sec-timeline",
+      "type": "section",
+      "title": "Read the Link down instances",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a4-open-groups",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/grafana/evv-link-down/view?tab=instances",
+          "verify": "on-page:/alerting/grafana/evv-link-down/view",
+          "content": "Go to the **Link down** rule, Instances tab.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a4-link-down",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "div:has(> h1):not([data-testid])",
+          "requirements": [
+            "on-page:/alerting/grafana/evv-link-down/view"
+          ],
+          "skippable": true,
+          "tooltip": "The rule title.",
+          "content": "The title is **Link down**. Instances are physical ports whose oper-status sample is 2. If the table is empty, nothing is down this minute. Fault rotation flaps ports, so come back in a few minutes or use the BGP rule, which is the reliable firing signal."
+        },
+        {
+          "id": "a4-timeline",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "[data-testid='instances-table']",
+          "requirements": [
+            "on-page:/alerting/grafana/evv-link-down/view"
+          ],
+          "skippable": true,
+          "content": "Each row is one port on one device. The notification policy collapses those rows into one notification per device. There is no escalation timeline under this rule, and nobody's phone rings."
+        }
+      ]
+    },
+    {
+      "id": "a4-quiz",
+      "type": "quiz",
+      "completionMode": "correct-only",
+      "shuffle": true,
+      "question": "Link down fires on this stack. Who gets paged?",
+      "choices": [
+        {
+          "id": "a",
+          "correct": false,
+          "hint": "There is no on-call ladder on this stack.",
+          "text": "Senior Leadership, immediately"
+        },
+        {
+          "id": "b",
+          "correct": true,
+          "text": "Nobody. The Lab network contact point is a webhook, and it does not page a person."
+        },
+        {
+          "id": "c",
+          "correct": false,
+          "hint": "Commerce Critical is not loaded here.",
+          "text": "Wait 5 minutes, then the commerce team"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a5-investigation",
+  "type": "guide",
+  "repository": "network-o11y-demo",
+  "description": "Ask Assistant whether the reject and the state-change log are one incident.",
+  "category": "networking",
+  "author": { "name": "Metronet Workshop", "team": "Metronet" },
+  "startingLocation": "/alerting/grafana/evv-far-end-peer-down/view"
+}

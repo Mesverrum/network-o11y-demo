@@ -6621,6 +6621,7 @@ modules:
     - host_resources_mib_ext
     - juniper_all_devices_sensors
     - juniper_all_devices_ext
+    - juniper_rpm
     module_chain_topology:
     - juniper_all_devices_topo
     topology_module: juniper_all_devices_topo
@@ -6686,6 +6687,7 @@ modules:
     - host_resources_mib_ext
     - juniper_all_devices_sensors
     - juniper_all_devices_ext
+    - juniper_rpm
     - juniper_ex_switches_ext
     module_chain_topology:
     - juniper_ex_switches_topo
@@ -6750,6 +6752,7 @@ modules:
     - host_resources_mib_ext
     - juniper_all_devices_sensors
     - juniper_all_devices_ext
+    - juniper_rpm
     - juniper_mx_router_ext
     module_chain_topology:
     - juniper_mx_router_topo
@@ -6786,6 +6789,7 @@ modules:
     - host_resources_mib_ext
     - juniper_all_devices_sensors
     - juniper_all_devices_ext
+    - juniper_rpm
     - juniper_qfx_switches_ext
     module_chain_topology:
     - juniper_qfx_switches_topo
@@ -6866,6 +6870,7 @@ modules:
     - host_resources_mib_ext
     - juniper_all_devices_sensors
     - juniper_all_devices_ext
+    - juniper_rpm
     - juniper_srx_firewalls_ext
     module_chain_topology:
     - juniper_srx_firewalls_topo
@@ -11808,6 +11813,21 @@ modules:
     module_chain_hot: []
     module_chain_cold:
     - juniper_all_devices_ext
+    module_chain_topology:
+    - lldp_mib
+  juniper_rpm:
+    profile: juniper-rpm.yml
+    vendor: juniper
+    sysobjectids: []
+    extends: []
+    identity_lookups: []
+    notes: vendor tier sidecar
+    extends_modules: []
+    module_chain:
+    - juniper_rpm
+    module_chain_hot: []
+    module_chain_cold:
+    - juniper_rpm
     module_chain_topology:
     - lldp_mib
   juniper_all_devices_sensors:

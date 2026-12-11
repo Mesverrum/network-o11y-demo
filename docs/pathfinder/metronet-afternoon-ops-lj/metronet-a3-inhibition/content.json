@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a3-inhibition",
+  "title": "3. Inhibition — the child stays firing",
+  "blocks": [
+    {
+      "id": "a3-goal",
+      "type": "markdown",
+      "content": "### Goal\nGrouping cut the duplicate notifications. It did not decide that a child alert is noise. Inhibition does that. The child instance stays firing, and its notification is suppressed when a parent alert with the same labels is already firing."
+    },
+    {
+      "id": "a3-before-child",
+      "type": "markdown",
+      "content": "Open the far-end instances and read the state next to the rule name."
+    },
+    {
+      "id": "a3-sec-child",
+      "type": "section",
+      "title": "See Inhibited on the child",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a3-open-far",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/grafana/evv-far-end-peer-down/view?tab=instances",
+          "verify": "on-page:/alerting/grafana/evv-far-end-peer-down/view",
+          "content": "Go to **Instances** for **Far-end peer rejected session**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a3-inhibited",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "div:has(> h1):not([data-testid])",
+          "content": "Grafana 13 can run an inhibition rule, and it does not give you a screen to create or edit one. The rules on this stack were loaded through the API. The thing you can see is this state next to the child rule's name, after the Provisioned tag. It reads **Inhibited** when any instance of that rule is held. The rows in the table under it still say **Alerting**."
+        }
+      ]
+    },
+    {
+      "id": "a3-questions",
+      "type": "markdown",
+      "content": "An inhibition rule answers three questions. Which firing alert is the parent. Which alert is the child. Which labels have to be the same on both, so a down port on one router does not swallow a down port on a different router."
+    },
+    {
+      "id": "a3-before-board",
+      "type": "markdown",
+      "content": "Read the inhibition board."
+    },
+    {
+      "id": "a3-sec-board",
+      "type": "section",
+      "title": "Read the inhibition board",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a3-open-board",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/d/evv-alert-inhibition",
+          "verify": "on-page:/d/evv-alert-inhibition",
+          "content": "Go to **EVV alert inhibition** and find the **Inhibition impact** row.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a3-held-child",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Lower-layer held']",
+          "content": "The first rule says **Link down** is the parent and **Lower-layer interface down** is the child, and they have to be the same router and the same physical port. **Lower-layer held** is that count. The child is a VLAN or a subinterface. The parent port next to it is the cable that is already down. That child is still firing. The notification is what got held."
+        },
+        {
+          "id": "a3-still-child",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Lower-layer still notifying']",
+          "content": "**Lower-layer still notifying** is the rows that failed that match. Those are LAGs, a bundle of ports acting as one link, and named logical interfaces. Nothing under them is a down physical port, so they still notify."
+        },
+        {
+          "id": "a3-held-far",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Far-end reject held']",
+          "content": "The second rule says **BGP peer state change** is the parent and the far-end peer alerts are the child, and they have to share the peer address. **Far-end reject held** is the peers whose oper status is also not inService. **Far-end reject still notifying** is the ones that do not match. Read the numbers on the screen. The peer address is what has to match, and it comes off the SNMP index."
+        },
+        {
+          "id": "a3-nodes",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Unreachable devices (not inhibited)']",
+          "content": "**Unreachable devices** stays on the board. That alert is about the router the SNMP poll is talking to, and neither rule names it. A neighbor session should not hide the box that stopped answering SNMP. While every poll is GOOD, this table is empty."
+        }
+      ]
+    },
+    {
+      "id": "a3-before-parent",
+      "type": "markdown",
+      "content": "Confirm the parent rule is still firing."
+    },
+    {
+      "id": "a3-sec-parent",
+      "type": "section",
+      "title": "Confirm the parent is still firing",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a3-open-parent",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/grafana/evv-bgp-state-change/view",
+          "verify": "on-page:/alerting/grafana/evv-bgp-state-change/view",
+          "content": "Go to **BGP peer state change**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a3-parent-firing",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "div:has(> h1):not([data-testid])",
+          "tooltip": "The parent rule stays firing.",
+          "content": "The state next to the name says **Firing**. This rule is the parent. Inhibition does not change it."
+        }
+      ]
+    },
+    {
+      "id": "a3-quiz",
+      "type": "quiz",
+      "completionMode": "correct-only",
+      "shuffle": true,
+      "question": "A lower-layer interface is inhibited by Link down. What is true?",
+      "choices": [
+        {
+          "id": "a",
+          "correct": false,
+          "hint": "The instance stays firing in the alert list. Only the notification is suppressed.",
+          "text": "The child alert is deleted"
+        },
+        {
+          "id": "b",
+          "correct": true,
+          "text": "The child is still firing. Its notification is held because the parent port is already down."
+        },
+        {
+          "id": "c",
+          "correct": false,
+          "hint": "LAGs and named logicals with no down parent still notify.",
+          "text": "Every interface on that device is silenced"
+        }
+      ]
+    }
+  ]
+}

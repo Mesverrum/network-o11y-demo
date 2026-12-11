@@ -1,0 +1,63 @@
+multitenancy_enabled: false
+
+server:
+  http_listen_port: 9009
+  grpc_listen_port: 9095
+
+memberlist:
+  abort_if_cluster_join_fails: false
+  bind_addr: ["0.0.0.0"]
+  bind_port: 7946
+  join_members:
+    - mimir-a:7946
+    - mimir-b:7946
+    - mimir-c:7946
+
+distributor:
+  ring:
+    kvstore:
+      store: memberlist
+    instance_addr: __ADDR__
+
+ingester:
+  ring:
+    replication_factor: 3
+    kvstore:
+      store: memberlist
+    instance_addr: __ADDR__
+    final_sleep: 0s
+    num_tokens: 512
+
+store_gateway:
+  sharding_ring:
+    replication_factor: 3
+    kvstore:
+      store: memberlist
+    instance_addr: __ADDR__
+
+compactor:
+  sharding_ring:
+    kvstore:
+      store: memberlist
+    instance_addr: __ADDR__
+  data_dir: /data/compactor
+
+blocks_storage:
+  backend: s3
+  s3:
+    bucket_name: __BUCKET__
+    region: __REGION__
+    endpoint: s3.__REGION__.amazonaws.com
+  tsdb:
+    dir: /data/tsdb
+    ship_interval: 1m
+    block_ranges_period: [2h]
+    retention_period: 168h
+  bucket_store:
+    sync_dir: /data/bucket-sync
+
+limits:
+  ingestion_rate: 10000000
+  ingestion_burst_size: 20000000
+  max_global_series_per_user: 5000000
+  max_label_names_per_series: 40

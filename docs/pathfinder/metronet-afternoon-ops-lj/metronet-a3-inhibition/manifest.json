@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a3-inhibition",
+  "type": "guide",
+  "repository": "network-o11y-demo",
+  "description": "A parent alert suppresses the child notification. The child instance stays firing.",
+  "category": "networking",
+  "author": { "name": "Metronet Workshop", "team": "Metronet" },
+  "startingLocation": "/d/evv-alert-inhibition"
+}

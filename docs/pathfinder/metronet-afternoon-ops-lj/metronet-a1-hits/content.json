@@ -1,0 +1,215 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a1-hits",
+  "title": "1. Firing is not a notification",
+  "blocks": [
+    {
+      "id": "a1-goal",
+      "type": "markdown",
+      "content": "### Goal\nStart on the alert board, then open the six network rules in **EVV Lab Network**. The folder name is from the Metronet workshop. The data is the Clos on this stack. A firing alert instance means the condition is true. It does not mean anyone has been notified."
+    },
+    {
+      "id": "a1-before-board",
+      "type": "markdown",
+      "content": "Read the firing counts on the alert board."
+    },
+    {
+      "id": "a1-sec-board",
+      "type": "section",
+      "title": "Read the firing counts",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a1-open-board",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/d/evv-alert-inhibition",
+          "verify": "on-page:/d/evv-alert-inhibition",
+          "content": "Go to **EVV alert inhibition**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a1-board-link",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Link down']",
+          "content": "The **Firing** row is the six network rules, counted. **Link down** is the first one. The number is how many alert instances are firing right now. A firing instance means the condition is true. It does not mean anyone has been notified. The counts move, so read what is on the screen."
+        },
+        {
+          "id": "a1-board-node",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "section[data-testid='data-testid Panel header Device unreachable']",
+          "content": "**Device unreachable** is the last one in that row. It is a router that stopped answering SNMP, which is a different kind of problem from a down port. Keep it in mind for later."
+        }
+      ]
+    },
+    {
+      "id": "a1-before-rules",
+      "type": "markdown",
+      "content": "Open the six network rules."
+    },
+    {
+      "id": "a1-sec-rules",
+      "type": "section",
+      "title": "Open the six network rules",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a1-open-rules",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/list?search=namespace:%22EVV%20Lab%20Network%22",
+          "verify": "on-page:/alerting/list",
+          "content": "Go to **Alert rules**, filtered to `namespace:\"EVV Lab Network\"`.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a1-group",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "ul[role='group'] > div[role='treeitem']",
+          "content": "The list is a tree. **Grafana-managed** at the top, then the folder **EVV Lab Network**, then one indented row. That row is a rule group, which is just the set of rules that share an evaluation interval. **EVV Lab / network** is the six live rules. Link down and the lower-layer rule wait 1 minute. SNMP device unreachable waits 5 minutes. There is no second group."
+        },
+        {
+          "id": "a1-open-network",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "a:contains('EVV Lab / network')",
+          "requirements": [
+            "exists-reftarget",
+            "on-page:/alerting/list"
+          ],
+          "skippable": true,
+          "tooltip": "Opens the six rules.",
+          "content": "Click **EVV Lab / network**. Do it opens the group, and the next steps are the six rules on that page."
+        },
+        {
+          "id": "a1-rule-link",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "a[href*='/alerting/grafana/evv-link-down/']",
+          "content": "**Link down** is a physical port that is down, so traffic cannot pass that cable. The instance count next to it is how many ports have the condition true right now, one alert instance per port. If you open the rule, each row on its Instances tab is one of those ports: `if_interface_name` is the port name and `device_name` is the router. Grafana stores a down port as oper-status 2. That number is just the code. Down is the word you wanted."
+        },
+        {
+          "id": "a1-rule-lower",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "a[href*='/alerting/grafana/evv-lower-layer-down/']",
+          "content": "**Lower-layer interface down** is not a second broken cable. On this lab a child is a subinterface whose name ends in `.0`, like `ethernet-1/49.0` under `ethernet-1/49`. Both use oper-status 2 when they are down. This stack does not emit oper-status 7. A `.0` row whose physical parent is not down still notifies, and we pull those apart in the inhibition step."
+        },
+        {
+          "id": "a1-rule-bgp",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "a[href*='/alerting/grafana/evv-bgp-state-change/']",
+          "content": "**BGP peer state change** is a neighbor session that SNMP says is not established. Conn state 6 is established. Anything else is firing. The peer address is the last four octets of the SNMP index. Read the device and the peer on the instance row. Do not quote a router from the old Evansville lab."
+        },
+        {
+          "id": "a1-rule-far",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "a[href*='/alerting/grafana/evv-far-end-peer-down/']",
+          "content": "**Far-end peer rejected session** is the second look at that same neighbor. It fires when the peer's oper status is not inService. We kept it as its own alert on purpose, so the conn-state rule can hold this notification when the peer address matches."
+        },
+        {
+          "id": "a1-rule-snmp-peer",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "a[href*='/alerting/grafana/evv-snmp-peer-down/']",
+          "content": "**Far-end BGP peer not established** is the syslog rule on this stack, despite the name. It looks for CEASE or idle in `alloy-syslog` and pulls a host and a peer IP out of the line. It is often quiet. The SNMP rules move first. If it does fire for a peer the conn-state alert already has, the notification is held."
+        },
+        {
+          "id": "a1-rule-node",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "a[href*='/alerting/grafana/evv-device-unreachable/']",
+          "content": "**SNMP device unreachable** means PollingHealth is not GOOD. On a healthy poll this rule is quiet. It is the router itself, not a neighbor session. Do not hide it behind the BGP alert."
+        }
+      ]
+    },
+    {
+      "id": "a1-before-held",
+      "type": "markdown",
+      "content": "Open the far-end instances and find the held notification."
+    },
+    {
+      "id": "a1-sec-held",
+      "type": "section",
+      "title": "See the held notification",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a1-open-far-instances",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/grafana/evv-far-end-peer-down/view?tab=instances",
+          "verify": "on-page:/alerting/grafana/evv-far-end-peer-down/view",
+          "content": "Open **Instances** for **Far-end peer rejected session**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a1-inhibited",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "div:has(> h1):not([data-testid])",
+          "content": "Every row in the table says **Alerting**. The condition is still true, so the row does not change. Now look at the top of the page. **Inhibited** sits next to the rule name, after the Provisioned tag, and it is easy to miss. That word means the notification for these instances is held. The rows stay as they are."
+        }
+      ]
+    },
+    {
+      "id": "a1-quiz",
+      "type": "quiz",
+      "completionMode": "correct-only",
+      "shuffle": true,
+      "question": "Link down is firing for a dozen interfaces. What do you have?",
+      "choices": [
+        {
+          "id": "a",
+          "correct": false,
+          "hint": "A notification is what the notification policy sends later. These rules have not done that yet.",
+          "text": "A dozen notifications already sent to on-call"
+        },
+        {
+          "id": "b",
+          "correct": true,
+          "text": "A dozen firing instances. The condition is true, and nobody has been notified yet."
+        },
+        {
+          "id": "c",
+          "correct": false,
+          "hint": "Oper-status 2 means the port is down. The rule is doing what it should.",
+          "text": "A broken rule, because oper-status 2 means up"
+        }
+      ]
+    }
+  ]
+}

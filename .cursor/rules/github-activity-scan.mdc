@@ -1,0 +1,51 @@
+---
+description: Avoid GitHub secondary rate limits during activity and backlog scans
+alwaysApply: true
+---
+
+# GitHub activity scans
+
+GitHub's search API can return a secondary-rate-limit 403 even when
+`gh api rate_limit` shows the normal search and core quotas as unused. Avoid
+bursting search requests.
+
+## Default scan pattern
+
+1. Resolve the login once with `gh api user`. On PowerShell, use the explicit
+   login in queries. Do not pass `@me` as a separate argument because
+   PowerShell can consume or reshape it.
+2. Use one GraphQL request for the broad inventory:
+   - viewer-authored open pull requests
+   - `search` for open pull requests with `review-requested:<login>`
+   - `search` for open issues with `assignee:<login>`
+   - repository permissions plus open issue and pull-request counts
+3. After ranking that inventory, use targeted repository reads such as
+   `gh pr view`, `gh issue view`, and `gh api repos/<owner>/<repo>/...`.
+4. Read notifications once with a bounded page size. Process the JSON in a
+   script instead of emitting the full response or issuing one request per
+   notification.
+5. Verify a notification's current state before calling it actionable.
+   Notifications for merged pull requests and closed issues remain in the
+   feed.
+
+## Do not
+
+- Do not launch several `gh search prs` or `gh search issues` calls in
+  parallel.
+- Do not immediately retry a search request after a secondary-limit 403.
+- Do not treat the primary quota returned by `gh api rate_limit` as proof that
+  secondary throttling is clear.
+- Do not request unsupported `gh search --json` fields such as
+  `reviewDecision`. Retrieve review and check state with GraphQL or
+  `gh pr view`.
+
+## Recovery after a secondary-limit response
+
+Stop using REST search for that scan. Continue with a single GraphQL query or
+targeted repository endpoints, which use different request paths and avoid
+another search burst. If search is still required, wait before making one
+serial retry.
+
+On this Windows host, put GraphQL and notification processing in a temporary
+Python file and invoke `gh` with a subprocess argument list. Remove the file
+after the scan.

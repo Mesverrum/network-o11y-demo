@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a6-enrichment",
+  "type": "guide",
+  "repository": "network-o11y-demo",
+  "description": "A .0 subinterface behind a down physical port is held. A down child with a healthy parent still notifies.",
+  "category": "networking",
+  "author": { "name": "Metronet Workshop", "team": "Metronet" },
+  "startingLocation": "/d/evv-access-enrichment"
+}

@@ -1,0 +1,82 @@
+{# Grafana Topology
+   Content type: dcim | cable
+   MIME type: application/json
+   File extension: json
+   As attachment: no
+
+   Renders the cables in the current NetBox queryset as nodes, edges, and one
+   Graphviz DOT diagram. Grafana Infinity reads this from:
+   /api/dcim/cables/?export=Grafana%20Topology&limit=0
+#}
+{% macro esc(value) -%}
+{{ value|string|replace('\\', ' ')|replace('"', "'")|replace('\r', ' ')|replace('\n', ' ') }}
+{%- endmacro %}
+{% set ns = namespace(seen='', node_started=false, edge_started=false, dot='digraph netbox { rankdir=LR; bgcolor="transparent"; node [shape=box style="filled,rounded" fontname="Helvetica" fontsize=11]; edge [fontname="Helvetica" fontsize=9]; ') %}
+{
+  "nodes": [
+    {%- for cable in queryset %}
+      {%- for term in [cable.a_terminations|first, cable.b_terminations|first] %}
+        {%- if term and term.device %}
+          {%- set nid = 'device:' ~ term.device.pk %}
+          {%- set key = '|' ~ nid ~ '|' %}
+          {%- if key not in ns.seen %}
+            {%- set ns.seen = ns.seen ~ key %}
+            {%- set role = term.device.role.name if term.device.role else 'device' %}
+            {%- set site = term.device.site.name if term.device.site else 'unassigned' %}
+            {%- set title = esc(term.device.name) %}
+            {%- set subtitle = esc(role ~ ' | ' ~ site) %}
+            {%- if ns.node_started %},{% endif %}
+            {%- set ns.node_started = true %}
+            {"id":"{{ nid }}","title":"{{ title }}","subTitle":"{{ subtitle }}","detail__role":"{{ esc(role) }}","detail__site":"{{ esc(site) }}","detail__netbox":"/dcim/devices/{{ term.device.pk }}/"}
+            {%- set ns.dot = ns.dot ~ ' "' ~ nid ~ '" [label="' ~ title ~ ' | ' ~ subtitle ~ '"];' %}
+          {%- endif %}
+        {%- elif term and term.circuit %}
+          {%- set nid = 'circuit:' ~ term.circuit.pk %}
+          {%- set key = '|' ~ nid ~ '|' %}
+          {%- if key not in ns.seen %}
+            {%- set ns.seen = ns.seen ~ key %}
+            {%- set title = esc(term.circuit.cid) %}
+            {%- if ns.node_started %},{% endif %}
+            {%- set ns.node_started = true %}
+            {"id":"{{ nid }}","title":"{{ title }}","subTitle":"circuit","detail__role":"circuit","detail__site":"","detail__netbox":"/circuits/circuits/{{ term.circuit.pk }}/"}
+            {%- set ns.dot = ns.dot ~ ' "' ~ nid ~ '" [label="' ~ title ~ ' | circuit"];' %}
+          {%- endif %}
+        {%- endif %}
+      {%- endfor %}
+    {%- endfor %}
+  ],
+  "edges": [
+    {%- for cable in queryset %}
+      {%- set a = cable.a_terminations|first %}
+      {%- set b = cable.b_terminations|first %}
+      {%- set ns.aid = '' %}
+      {%- set ns.bid = '' %}
+      {%- set ns.aname = '' %}
+      {%- set ns.bname = '' %}
+      {%- if a and a.device %}
+        {%- set ns.aid = 'device:' ~ a.device.pk %}
+        {%- set ns.aname = a.name %}
+      {%- elif a and a.circuit %}
+        {%- set ns.aid = 'circuit:' ~ a.circuit.pk %}
+        {%- set ns.aname = a.circuit.cid %}
+      {%- endif %}
+      {%- if b and b.device %}
+        {%- set ns.bid = 'device:' ~ b.device.pk %}
+        {%- set ns.bname = b.name %}
+      {%- elif b and b.circuit %}
+        {%- set ns.bid = 'circuit:' ~ b.circuit.pk %}
+        {%- set ns.bname = b.circuit.cid %}
+      {%- endif %}
+      {%- if ns.aid and ns.bid %}
+        {%- set ports = esc(ns.aname ~ ' · ' ~ ns.bname) %}
+        {%- set kind = esc(cable.get_type_display() if cable.type else 'cable') %}
+        {%- set label = esc(cable.label if cable.label else kind) %}
+        {%- if ns.edge_started %},{% endif %}
+        {%- set ns.edge_started = true %}
+        {"id":"cable:{{ cable.pk }}","source":"{{ ns.aid }}","target":"{{ ns.bid }}","mainStat":"{{ ports }}","secondaryStat":"{{ label }}","detail__type":"{{ kind }}","detail__netbox":"/dcim/cables/{{ cable.pk }}/"}
+        {%- set ns.dot = ns.dot ~ ' "' ~ ns.aid ~ '" -> "' ~ ns.bid ~ '" [label="' ~ ports ~ '"];' %}
+      {%- endif %}
+    {%- endfor %}
+  ],
+  "dot_diagram": "{{ ns.dot|replace('"', '\\"') }}}"
+}

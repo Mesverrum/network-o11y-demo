@@ -1,0 +1,133 @@
+name: sb-lgtm
+
+services:
+  mimir-a:
+    image: ${MIMIR_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/mimir/mimir.yaml"
+      - "-target=distributor,ingester,querier,query-frontend,query-scheduler,store-gateway,compactor"
+    volumes:
+      - ${CONFIG_DIR}/mimir-a.yaml:/etc/mimir/mimir.yaml:ro
+      - ${DATA_A}/mimir:/data
+    ports:
+      - "127.0.0.1:9009:9009"
+    labels:
+      bench.signal: metrics
+
+  mimir-b:
+    image: ${MIMIR_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/mimir/mimir.yaml"
+      - "-target=distributor,ingester,querier,query-frontend,query-scheduler,store-gateway,compactor"
+    volumes:
+      - ${CONFIG_DIR}/mimir-b.yaml:/etc/mimir/mimir.yaml:ro
+      - ${DATA_B}/mimir:/data
+    labels:
+      bench.signal: metrics
+
+  mimir-c:
+    image: ${MIMIR_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/mimir/mimir.yaml"
+      - "-target=distributor,ingester,querier,query-frontend,query-scheduler,store-gateway,compactor"
+    volumes:
+      - ${CONFIG_DIR}/mimir-c.yaml:/etc/mimir/mimir.yaml:ro
+      - ${DATA_C}/mimir:/data
+    labels:
+      bench.signal: metrics
+
+  loki-write-a:
+    image: ${LOKI_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/loki/loki.yaml"
+      - "-config.expand-env=true"
+      - "-target=write"
+    environment:
+      INSTANCE_ADDR: loki-write-a
+    ports:
+      - "127.0.0.1:13100:3100"
+    volumes:
+      - ${CONFIG_DIR}/loki-durable.yaml:/etc/loki/loki.yaml:ro
+      - ${DATA_A}/loki-write:/loki
+    labels:
+      bench.signal: logs
+
+  loki-write-b:
+    image: ${LOKI_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/loki/loki.yaml"
+      - "-config.expand-env=true"
+      - "-target=write"
+    environment:
+      INSTANCE_ADDR: loki-write-b
+    volumes:
+      - ${CONFIG_DIR}/loki-durable.yaml:/etc/loki/loki.yaml:ro
+      - ${DATA_B}/loki-write:/loki
+    labels:
+      bench.signal: logs
+
+  loki-write-c:
+    image: ${LOKI_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/loki/loki.yaml"
+      - "-config.expand-env=true"
+      - "-target=write"
+    environment:
+      INSTANCE_ADDR: loki-write-c
+    volumes:
+      - ${CONFIG_DIR}/loki-durable.yaml:/etc/loki/loki.yaml:ro
+      - ${DATA_C}/loki-write:/loki
+    labels:
+      bench.signal: logs
+
+  loki-read:
+    image: ${LOKI_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/loki/loki.yaml"
+      - "-config.expand-env=true"
+      - "-target=read"
+    environment:
+      INSTANCE_ADDR: loki-read
+    volumes:
+      - ${CONFIG_DIR}/loki-durable.yaml:/etc/loki/loki.yaml:ro
+      - ${DATA_A}/loki-read:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    labels:
+      bench.signal: logs
+
+  loki-backend:
+    image: ${LOKI_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/loki/loki.yaml"
+      - "-config.expand-env=true"
+      - "-target=backend"
+    environment:
+      INSTANCE_ADDR: loki-backend
+    volumes:
+      - ${CONFIG_DIR}/loki-durable.yaml:/etc/loki/loki.yaml:ro
+      - ${DATA_A}/loki-backend:/loki
+    labels:
+      bench.signal: logs
+
+  tempo:
+    image: ${TEMPO_IMAGE}
+    user: "0:0"
+    command:
+      - "-config.file=/etc/tempo/tempo.yaml"
+      - "-target=all"
+    volumes:
+      - ${CONFIG_DIR}/tempo-durable.yaml:/etc/tempo/tempo.yaml:ro
+      - ${DATA_A}/tempo:/var/tempo
+    ports:
+      - "127.0.0.1:3200:3200"
+    labels:
+      bench.signal: traces

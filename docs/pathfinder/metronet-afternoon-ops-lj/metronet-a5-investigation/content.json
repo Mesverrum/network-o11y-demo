@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a5-investigation",
+  "title": "5. Investigations",
+  "blocks": [
+    {
+      "id": "a5-goal",
+      "type": "markdown",
+      "content": "### Goal\nThe alert said the neighbor rejected the session. **Analyze rule** has Assistant read the rule, run its queries, and write what it finds. The button writes that investigation."
+    },
+    {
+      "id": "a5-before",
+      "type": "markdown",
+      "content": "Open the far-end rule and start Analyze rule."
+    },
+    {
+      "id": "a5-sec-analyze",
+      "type": "section",
+      "title": "Analyze the rule",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a5-open-rule",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/grafana/evv-far-end-peer-down/view",
+          "verify": "on-page:/alerting/grafana/evv-far-end-peer-down/view",
+          "content": "Go to **Far-end peer rejected session**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a5-analyze",
+          "type": "guided",
+          "requirements": [
+            "on-page:/alerting/grafana/evv-far-end-peer-down/view"
+          ],
+          "skippable": true,
+          "content": "Start the investigation. Click **More** at the top of the rule, then **Analyze rule**. Leave the chat empty. The button attaches this rule and starts the investigation.",
+          "steps": [
+            {
+              "action": "highlight",
+              "description": "Click **More** at the top of the rule.",
+              "reftarget": "button:contains('More'), button[aria-label='More']",
+              "tooltip": "Opens the rule menu."
+            },
+            {
+              "action": "highlight",
+              "description": "Click **Analyze rule**.",
+              "reftarget": "[role='menuitem']:contains('Analyze rule')",
+              "tooltip": "Starts the investigation. Leave the chat empty."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a5-read",
+      "type": "markdown",
+      "content": "Read the answer for three things. It says whether the alert is firing, and it names the device and the peers in the instances. It explains the query: a count of the reject lines in the logs, grouped by device and peer. Then it suggests changes to the query and the threshold. Those are suggestions. Leave the rule as it is.\n\nOne suggestion says the hold-back in the summary is missing, because this rule cannot suppress a notification by itself. You already saw how that works. Inhibition is a separate rule. The child stays firing, and the notification is what gets held."
+    },
+    {
+      "id": "a5-quiz",
+      "type": "quiz",
+      "completionMode": "correct-only",
+      "shuffle": true,
+      "question": "Which of these is a second incident, not a child of the BGP state-change log?",
+      "choices": [
+        {
+          "id": "a",
+          "correct": false,
+          "hint": "That reject is the far end of the same neighbor event, and inhibition already holds it.",
+          "text": "Far-end peer rejected session for the same neighbor"
+        },
+        {
+          "id": "b",
+          "correct": true,
+          "text": "SNMP device unreachable while the poll is GOOD"
+        },
+        {
+          "id": "c",
+          "correct": false,
+          "hint": "That rule is the parent. It is still firing.",
+          "text": "BGP peer state change for the same peer"
+        }
+      ]
+    }
+  ]
+}

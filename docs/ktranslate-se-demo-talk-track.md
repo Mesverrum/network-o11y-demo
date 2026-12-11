@@ -2,7 +2,7 @@
 
 **Stack:** [networko11ydev.grafana.net](https://networko11ydev.grafana.net/)  
 **What this is:** a live look at network telemetry in Grafana Cloud, using the collector path customers can run today. A first-party Network product is still incoming.  
-**How long:** about 15 minutes. If they want a full SolarWinds replacement plan, custom MIB work, or NCM/IPAM, pause and post in **#sme-network**.
+**How long:** about 15 minutes. If they want a full SolarWinds replacement plan or custom MIB work, pause and post in **#sme-network**. NCM / IPAM has a board now (NetBox + Ansible). **NetBox and Ansible are open-source third-party tools, not Grafana products** — say that before the board is on screen, every time. It is an example of Grafana working next to tools in their ecosystem, not something we implement, host, or sell.
 
 **Run the demo from the learning path.** It has the spoken lines, the click steps, and the SolarWinds answers. You do not need this markdown open unless Pathfinder is down.
 
@@ -107,7 +107,8 @@ A switch can page the same way a service does. Alerts and Explore are the same t
 | **NetPath / IP SLA ping** | [This traceroute check](https://networko11ydev.grafana.net/a/grafana-synthetic-monitoring-app/checks/7294) | Hops from Ohio and North Virginia to `grafana.com`. |
 | **Advanced Alerts** | Grafana Alerting | Rules run on the same queries as the dashboards. Assistant can help write or tune them. IRM if they also want on-call. |
 | **PerfStack** | Explore or dashboard variables | They can overlay the series they care about. |
-| **IPAM / NCM / SAM / wireless** | Skip it | Different project. Post in **#sme-network**. |
+| **NCM / IPAM** | **NetBox + Ansible — change management (NCM, third-party tools)** board | Lead with: **NetBox and Ansible are not Grafana products** — open-source tools the customer runs. The board is an integration example. NetBox is the source of truth, Ansible pushes it, Grafana shows every change next to the blast radius. Press a trigger link (it runs an Ansible playbook on the lab host, not a Grafana feature) if they want to see a change go badly. |
+| **SAM / wireless** | Skip it | Different project. Post in **#sme-network**. |
 
 ---
 
@@ -162,7 +163,16 @@ Flow Summary → Conversations or Sankey.
 Traps show up as logs. You can alert on volume, and you can suppress child alerts when the parent link is already down. Maintenance windows are silences in Grafana Alerting. It is not a copy of the Orion calendar, but the operations are there.
 
 **“How do we tag site or role, like custom properties?”**  
-Those become labels on the metrics. NetBox is the usual source of truth later, so the CMDB and the dashboards do not drift apart.
+Those become labels on the metrics. Later, the usual source of truth is NetBox — an open-source third-party IPAM / DCIM tool, not a Grafana product — so the CMDB and the dashboards do not drift apart.
+
+**“We use NCM and IPAM. What replaces that?”**  
+Say this before anything is on screen: "Nothing I am about to show you for NCM or IPAM is a Grafana product. NetBox is an open-source IPAM / DCIM tool from NetBox Labs. Ansible is Red Hat's open-source automation tool. You run them — many of you already do. What I am showing is how Grafana works next to them." Then open **NetBox + Ansible — change management (NCM, third-party tools)**; the top-left panel repeats that disclaimer, leave it visible.
+
+Walk the rows and name the owner each time. **NetBox (third-party)** holds the IPAM, racks, roles, cables and circuits — the top row is Grafana reading its REST API with the Infinity datasource. **Ansible (third-party)** pushes that intent plus a git repo to the fabric every 15 minutes and checks for drift every 5 — the middle row is Ansible's runs shipped to Grafana as OTLP logs and metrics. The bottom row is **the Grafana part**: the run log, the diff, the NetBox journal entry, and the interface / BGP panels on the same time axis. A clean golden run changes nothing.
+
+There are two stories on this board. Do not fold them together. **Bad Ansible change:** once an hour a playbook commits a ticket that goes wrong — a typo takes the wrong port down, or a peer-AS fat-finger drops a BGP session — and golden config remediates it a few minutes later. **CLI edit:** on a different cadence someone types a new description on `leaf2` from the CLI. No playbook ran. Drift flags the device and the port stays up. Golden config puts the NetBox description back. If they want one live, press the matching link and say which one it is. The Ansible button is a playbook on the lab host (lab plumbing, not a Grafana feature). The CLI button is `sr_cli` on the box, also not a Grafana feature.
+
+Backups and compliance reports stay in NetBox + git (Oxidized / Nautobot Golden Config are the usual partners — also not Grafana). If they ask "do you support NetBox / Ansible?": Grafana reads any REST API with Infinity and ingests OTLP from anything, but we do not ship, support, or configure either tool. Implementing them is a partner or services conversation — post in **#sme-network**. We are showing the big tent, not selling an NCM.
 
 **“We cannot turn NPM off.”**  
 They should not, at first. Run this next to SolarWinds. Start with a small set of devices they know well, compare the numbers, then widen. Move flows and logs first if they want a low-risk cutover. The easier internal story is “we are adding observability,” not “we are ripping out NPM this quarter.”
@@ -182,4 +192,4 @@ Another facet to consider around cost is that Grafana is a fully managed SaaS wi
 
 ## When to post in #sme-network
 
-Anything past this walkthrough: a full replacement plan, NCM or IPAM, wireless / SD-WAN / voice, a large custom MIB library, collector sizing, or importing a huge SolarWinds alert pack. Write it down and post in **#sme-network**.
+Anything past this walkthrough: a full replacement plan, an NCM / IPAM implementation beyond the NetBox + Ansible board (those are third-party tools — we do not implement them), wireless / SD-WAN / voice, a large custom MIB library, collector sizing, or importing a huge SolarWinds alert pack. Write it down and post in **#sme-network**.

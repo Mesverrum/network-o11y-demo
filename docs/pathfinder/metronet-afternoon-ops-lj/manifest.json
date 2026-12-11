@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-afternoon-ops-lj",
+  "type": "path",
+  "repository": "network-o11y-demo",
+  "description": "A firing alert instance is not a notification. Grouping and inhibition decide the notification. The receiver on this stack is a webhook.",
+  "language": "en",
+  "category": "networking",
+  "author": { "name": "Metronet Workshop", "team": "Metronet" },
+  "startingLocation": "/d/evv-alert-inhibition",
+  "milestones": [
+    "metronet-a1-hits",
+    "metronet-a2-grouping",
+    "metronet-a3-inhibition",
+    "metronet-a4-irm",
+    "metronet-a5-investigation",
+    "metronet-a6-enrichment"
+  ],
+  "testEnvironment": { "tier": "cloud" }
+}

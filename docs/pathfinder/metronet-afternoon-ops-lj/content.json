@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-afternoon-ops-lj",
+  "title": "Alerts to IRM — Lab Edition",
+  "blocks": [
+    {
+      "id": "welcome",
+      "type": "markdown",
+      "content": "# Alerts to IRM — Lab Edition\n\nThis path was written for the Metronet workshop. The boards on this stack read the colocated Clos: spine1, leaf1, leaf2, leaf-br1, leaf-br2. A port goes down, a BGP session leaves established, a router stops answering SNMP.\n\nA firing alert instance only means the condition is true. Nobody has been notified yet. We follow one of those through grouping, then inhibition, then the contact point these rules actually use. The last board is the same port inhibit without the subscriber spreadsheet. That sheet lived on the Metronet stack and is not loaded here."
+    },
+    {
+      "id": "expect",
+      "type": "markdown",
+      "content": "## What you will walk\n\nYou will read the six network rules and see that firing is not a notification. Grouping turns a pile of down ports into one notification per router. Inhibition drops the child notification while the instance stays firing. The contact point is a webhook, so the room can see where a ladder would attach without paging anyone. Assistant gets one question: are two firing rules the same incident. The last board is the same port inhibit on the Clos, parent physical port against the `.0` child."
+    },
+    {
+      "id": "before-you-begin",
+      "type": "callout",
+      "title": "Before you begin",
+      "content": "Viewer is enough, and you do not save these boards. Set the alert board to Last 1 hour. The counts move, so read what is on the screen. The network alerts notify the Lab network contact point. That is a webhook to this stack's own health URL. It does not page anyone. Leave the route where it is."
+    }
+  ]
+}

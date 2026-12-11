@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a2-grouping",
+  "type": "guide",
+  "repository": "network-o11y-demo",
+  "description": "Group by alert name and device so one box is one notification.",
+  "category": "networking",
+  "author": { "name": "Metronet Workshop", "team": "Metronet" },
+  "startingLocation": "/alerting/routes"
+}

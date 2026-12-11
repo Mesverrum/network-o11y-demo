@@ -58,6 +58,10 @@ cp groups/srl.env.netbox.sample groups/srl-hq.env   # adjust NETBOX_* URLs for 1
 make generate && COLLECTOR_RUNTIME=k3s bash scripts/run-colocated-discovery.sh
 ```
 
+## Grafana onramp
+
+[`contrib/netbox-grafana-onramp`](../../contrib/netbox-grafana-onramp/README.md) is the shareable board. It uses the NetBox Labs Grafana data source (logical cable paths, status colors, neighbor table). Lab data source: `python contrib/netbox-grafana-onramp/provision_lab_datasource.py`.
+
 ## Intended topology overlay (cables / sites / IPAM)
 
 **Current lab inventory is the populate overlay**, not a live Orb IF-MIB dump. Colocated SoT:
@@ -93,5 +97,7 @@ Re-enable live Diode only when you want that crawl demo: `ORB_DRY_RUN=0 make -C 
 | `make netbox-ui-tunnel` | SSM port-forward UI to laptop |
 | `make netbox-oss-up` / `down` | Laptop sidecar only |
 | `make netbox-populate` / `sync` | Seed Clos SoT (devices, roles, sites, cables, IPAM, WAN circuits) + mgmt IP sync. Colocated: `python3 scripts/netbox-populate.py --profile colocated` |
+| `python3 local/scripts/import-ndx-device-type.py` | NDX catalog entry for the 7220 IXR-D2L (part `3HE17645AA`, elevation images, 59 interface templates) onto device type `7220-ixr-d2l`, plus `ndx_*` fields on each leaf and the spine so Grafana Pages can read them from the NetBox datasource |
 | `make orb-colocated` | Orb only (dry-run or live if Diode creds set) |
 | `make orb-dry-diode-colocated` | Keep Orb/pktvisor; stop Diode writing devices/ifaces into NetBox |
+| `make ansible-prep` / `ansible-loop` / `ansible-bad` | NetBox as Ansible inventory + intent; golden / drift / bad-change loop with journal entries and a Grafana change-management board — [`../ansible/README.md`](../ansible/README.md) |

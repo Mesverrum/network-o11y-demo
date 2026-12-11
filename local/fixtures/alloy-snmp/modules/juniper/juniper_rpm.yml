@@ -1,0 +1,2233 @@
+# Juniper RPM for snmp_exporter.
+# Current test is jnxPingResultsTable. Last completed test is jnxPingLastTestResultTable.
+# Indexes are the DISMAN-PING owner and test name (SnmpAdminString).
+# Delay and jitter values are microseconds. Sent and responses are gauges for that test.
+# One-way egress and ingress stay 0 unless the probe is icmp-ping-timestamp,
+# udp-ping-timestamp, or one-way hardware timestamping is on.
+# rpm_target_type and rpm_source_type: 0 unknown, 1 ipv4, 2 ipv6, 3 ipv4z, 4 ipv6z, 16 dns.
+# rpm_target and rpm_source use InetAddressIPv4. DNS and IPv6 targets do not decode as text.
+modules:
+  juniper_rpm:
+    metrics:
+    - name: snmp_jnxPingResultsRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.1
+      type: gauge
+      help: jnxPingResultsRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.1
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsMinRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.3
+      type: gauge
+      help: jnxPingResultsMinRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.3
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsMaxRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.4
+      type: gauge
+      help: jnxPingResultsMaxRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.4
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsAvgRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.5
+      type: gauge
+      help: jnxPingResultsAvgRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.5
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsStdDevRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.6
+      type: gauge
+      help: jnxPingResultsStdDevRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.6
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsJitterRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.17
+      type: gauge
+      help: jnxPingResultsJitterRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.17
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.7
+      type: gauge
+      help: jnxPingResultsEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.7
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsMinEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.8
+      type: gauge
+      help: jnxPingResultsMinEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.8
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsMaxEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.9
+      type: gauge
+      help: jnxPingResultsMaxEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.9
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsAvgEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.10
+      type: gauge
+      help: jnxPingResultsAvgEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.10
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsStddevEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.11
+      type: gauge
+      help: jnxPingResultsStddevEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.11
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsJitterEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.18
+      type: gauge
+      help: jnxPingResultsJitterEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.18
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.12
+      type: gauge
+      help: jnxPingResultsIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.12
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsMinIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.13
+      type: gauge
+      help: jnxPingResultsMinIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.13
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsMaxIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.14
+      type: gauge
+      help: jnxPingResultsMaxIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.14
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsAvgIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.15
+      type: gauge
+      help: jnxPingResultsAvgIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.15
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsStddevIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.16
+      type: gauge
+      help: jnxPingResultsStddevIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.16
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsJitterIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.19
+      type: gauge
+      help: jnxPingResultsJitterIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.19
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingResultsStatus
+      oid: 1.3.6.1.4.1.2636.3.7.1.3.1.20
+      type: gauge
+      help: jnxPingResultsStatus (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.3.1.20
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+      enum_values:
+        1: responseReceived
+        2: unknown
+        3: internalError
+        4: requestTimedOut
+        5: unknownDestinationAddress
+        6: noRouteToTarget
+        7: interfaceInactiveToTarget
+        8: arpFailure
+        9: maxConcurrentLimitReached
+        10: unableToResolveDnsName
+        11: invalidHostAddress
+    - name: snmp_pingResultsProbeResponses
+      oid: 1.3.6.1.2.1.80.1.3.1.7
+      type: gauge
+      help: pingResultsProbeResponses (DISMAN-PING-MIB) - 1.3.6.1.2.1.80.1.3.1.7
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_pingResultsSentProbes
+      oid: 1.3.6.1.2.1.80.1.3.1.8
+      type: gauge
+      help: pingResultsSentProbes (DISMAN-PING-MIB) - 1.3.6.1.2.1.80.1.3.1.8
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultProbeResponses
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.1
+      type: gauge
+      help: jnxPingLastTestResultProbeResponses (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.1
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultSentProbes
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.2
+      type: gauge
+      help: jnxPingLastTestResultSentProbes (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.2
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultMinRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.4
+      type: gauge
+      help: jnxPingLastTestResultMinRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.4
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultMaxRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.5
+      type: gauge
+      help: jnxPingLastTestResultMaxRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.5
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultAvgRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.6
+      type: gauge
+      help: jnxPingLastTestResultAvgRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.6
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultStdDevRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.7
+      type: gauge
+      help: jnxPingLastTestResultStdDevRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.7
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultPeakToPeakJitterRttUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.16
+      type: gauge
+      help: jnxPingLastTestResultPeakToPeakJitterRttUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.16
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultMinEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.8
+      type: gauge
+      help: jnxPingLastTestResultMinEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.8
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultMaxEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.9
+      type: gauge
+      help: jnxPingLastTestResultMaxEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.9
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultAvgEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.10
+      type: gauge
+      help: jnxPingLastTestResultAvgEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.10
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultStddevEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.11
+      type: gauge
+      help: jnxPingLastTestResultStddevEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.11
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultPeakToPeakJitterEgressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.17
+      type: gauge
+      help: jnxPingLastTestResultPeakToPeakJitterEgressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.17
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultMinIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.12
+      type: gauge
+      help: jnxPingLastTestResultMinIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.12
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultMaxIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.13
+      type: gauge
+      help: jnxPingLastTestResultMaxIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.13
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultAvgIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.14
+      type: gauge
+      help: jnxPingLastTestResultAvgIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.14
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultStddevIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.15
+      type: gauge
+      help: jnxPingLastTestResultStddevIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.15
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    - name: snmp_jnxPingLastTestResultPeakToPeakJitterIngressUs
+      oid: 1.3.6.1.4.1.2636.3.7.1.5.1.18
+      type: gauge
+      help: jnxPingLastTestResultPeakToPeakJitterIngressUs (JUNIPER-PING-MIB) - 1.3.6.1.4.1.2636.3.7.1.5.1.18
+      indexes:
+      - labelname: rpm_owner
+        type: DisplayString
+      - labelname: rpm_test
+        type: DisplayString
+      lookups:
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_descr
+        oid: 1.3.6.1.2.1.80.1.2.1.17
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_type
+        oid: 1.3.6.1.2.1.80.1.2.1.3
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target
+        oid: 1.3.6.1.2.1.80.1.2.1.4
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source_type
+        oid: 1.3.6.1.2.1.80.1.2.1.18
+        type: EnumAsInfo
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_source
+        oid: 1.3.6.1.2.1.80.1.2.1.19
+        type: InetAddressIPv4
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_interface
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.3
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_routing_instance
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.6
+        type: DisplayString
+      - labels:
+        - rpm_owner
+        - rpm_test
+        labelname: rpm_target_port
+        oid: 1.3.6.1.4.1.2636.3.7.1.2.1.17
+        type: gauge
+    walk:
+    - 1.3.6.1.4.1.2636.3.7.1.3
+    - 1.3.6.1.4.1.2636.3.7.1.5
+    - 1.3.6.1.2.1.80.1.2
+    - 1.3.6.1.2.1.80.1.3
+    - 1.3.6.1.4.1.2636.3.7.1.2

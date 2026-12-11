@@ -3120,6 +3120,7 @@ fingerprinters:
       - host_resources_mib_ext
       - juniper_all_devices_sensors
       - juniper_all_devices_ext
+      - juniper_rpm
       - juniper_ex_switches_ext
       modules_topology: &id030
       - juniper_ex_switches_topo
@@ -3222,6 +3223,7 @@ fingerprinters:
       - host_resources_mib_ext
       - juniper_all_devices_sensors
       - juniper_all_devices_ext
+      - juniper_rpm
       - juniper_mx_router_ext
       modules_topology: &id033
       - juniper_mx_router_topo
@@ -3311,6 +3313,7 @@ fingerprinters:
       - host_resources_mib_ext
       - juniper_all_devices_sensors
       - juniper_all_devices_ext
+      - juniper_rpm
       - juniper_srx_firewalls_ext
       modules_topology: &id036
       - juniper_srx_firewalls_topo
@@ -6004,6 +6007,7 @@ fingerprinters:
       - host_resources_mib_ext
       - juniper_all_devices_sensors
       - juniper_all_devices_ext
+      - juniper_rpm
       - juniper_qfx_switches_ext
       modules_topology: &id186
       - juniper_qfx_switches_topo
@@ -34870,6 +34874,7 @@ fingerprinters:
       - host_resources_mib_ext
       - juniper_all_devices_sensors
       - juniper_all_devices_ext
+      - juniper_rpm
       modules_topology:
       - juniper_all_devices_topo
       comment: juniper_all_devices 1.3.6.1.4.1.2636.1.1.1.*

@@ -8,6 +8,10 @@ Use when a **new device type** (ktranslate SNMP profile or vendor) is added and 
 
 **Convention:** `$device` = your single-device dashboard variable (PromQL label `device_name`).
 
+## Workshop stack
+
+If Prometheus is prometheus-evvlab, follow the workshop section in Design Patterns before adding gates. Do not add `tags_snmp_group` or `provider` gates. ONT and subscriber coverage is the inventory join (`parent_device`, `parent_port`), not a new `has_*` on `kentik_snmp_*`. Save the expanded **04. Network Device Details** into the signed-in user's folder. Do not overwrite the master `ktranslate-device-details`.
+
 ---
 
 ## Coverage inventory (profile × has_*)

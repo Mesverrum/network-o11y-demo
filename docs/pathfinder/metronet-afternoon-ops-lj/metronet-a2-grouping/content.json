@@ -1,0 +1,149 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "metronet-a2-grouping",
+  "title": "2. Grouping — one notification per device",
+  "blocks": [
+    {
+      "id": "a2-goal",
+      "type": "markdown",
+      "content": "### Goal\nForty firing link-down instances are not forty notifications. Grouping gathers them before anyone is notified. Match on the alert name and the device, wait a few seconds so the burst lands together, and send one notification per router."
+    },
+    {
+      "id": "a2-before-route",
+      "type": "markdown",
+      "content": "Find the route that groups the network rules."
+    },
+    {
+      "id": "a2-sec-route",
+      "type": "section",
+      "title": "Read the notification route",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a2-open-routes",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/alerting/routes",
+          "verify": "on-page:/alerting/routes",
+          "tooltip": "Opens notification policies.",
+          "content": "Go to **Notification policies**."
+        },
+        {
+          "id": "a2-route",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "[data-testid='am-route-container']:contains('evvlab-network')",
+          "content": "Under the **Notification policies** tab, under **Default policy**, find the route whose matcher reads `demo = evvlab-network`. Every one of the six network rules carries that label, so this is where their notifications go. The banner at the top, **Inhibition rules are in effect**, is the next milestone."
+        },
+        {
+          "id": "a2-receiver",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": false,
+          "showMe": true,
+          "reftarget": "[data-testid='am-route-container']:contains('evvlab-network')",
+          "content": "**Delivered to Lab network** is the receiver. It is a webhook, not an on-call integration. **Grouped by alertname, device_name** and **Wait 30s to group instances** are printed on the same route. It does not continue, so these alerts do not fall through to whatever else is under the default policy."
+        }
+      ]
+    },
+    {
+      "id": "a2-read",
+      "type": "markdown",
+      "content": "That group key is the alert group. Grafana waits 30 seconds, gathers every firing Link down instance that shares the alert name and the device, and sends one notification for the batch. Twelve down ports on one router are still twelve firing instances. They are one alert group. A second router is a second group, because `device_name` changed. The port name is not part of the key, so it does not split the notification."
+    },
+    {
+      "id": "a2-before-group",
+      "type": "markdown",
+      "content": "Open one Link down group and expand the alerts inside it."
+    },
+    {
+      "id": "a2-sec-group",
+      "type": "section",
+      "title": "Open one Link down group",
+      "autoCollapse": true,
+      "blocks": [
+        {
+          "id": "a2-open-irm",
+          "type": "interactive",
+          "action": "navigate",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "/a/grafana-irm-app/alert-groups",
+          "verify": "on-page:/a/grafana-irm-app/alert-groups",
+          "content": "Go to **IRM alert groups**.",
+          "tooltip": "Opens this page."
+        },
+        {
+          "id": "a2-irm",
+          "type": "markdown",
+          "content": "The **Mine** switch above the table should be off. This stack's route does not deliver into IRM. The receiver is the Lab network webhook, so a Link down row may not be here. If the table is ecommerce noise or empty, leave it. The grouping lesson is the notification policy you just read, not this page.\n\nIf a lab group is here, IRM names it after the newest alert in the pile. The title can read **Link down** or another rule name."
+        },
+        {
+          "id": "a2-open-group",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "table a:contains('Link down')",
+          "requirements": [
+            "exists-reftarget",
+            "on-page:/a/grafana-irm-app/alert-groups"
+          ],
+          "skippable": true,
+          "tooltip": "Opens the Link down alert group.",
+          "content": "Click **Link down** if that row is here. If it is not, skip this step. This stack does not send these alerts to an IRM integration."
+        },
+        {
+          "id": "a2-grouped-toggle",
+          "type": "interactive",
+          "action": "highlight",
+          "doIt": true,
+          "showMe": true,
+          "reftarget": "[data-testid='test__toggle']:contains('Grouped alerts')",
+          "requirements": [
+            "exists-reftarget",
+            "on-page:/a/grafana-irm-app/alert-groups"
+          ],
+          "skippable": true,
+          "tooltip": "Opens the alerts inside this group.",
+          "content": "Expand **Grouped alerts**, near the bottom of the left column. Do it opens it. The count on that row is how many alerts are in the pile. Read the number on the screen."
+        }
+      ]
+    },
+    {
+      "id": "a2-grouped",
+      "type": "markdown",
+      "content": "The notification policy is what batches the ports. One notification per router, many ports in that payload. Grafana decided the batch. This stack's receiver is the Lab network webhook, so there is no IRM alert group to open and no second system deciding the pile."
+    },
+    {
+      "id": "a2-quiz",
+      "type": "quiz",
+      "completionMode": "correct-only",
+      "shuffle": true,
+      "question": "Twelve interfaces are down on one router. After grouping, how many notifications does that router produce for Link down?",
+      "choices": [
+        {
+          "id": "a",
+          "correct": false,
+          "hint": "The group key is the device, not the interface.",
+          "text": "Twelve, one per interface"
+        },
+        {
+          "id": "b",
+          "correct": true,
+          "text": "One. The group key is the alert name plus the device."
+        },
+        {
+          "id": "c",
+          "correct": false,
+          "hint": "The instances are still firing. Grouping only changes the notification.",
+          "text": "Zero. Grouping resolves the extra instances."
+        }
+      ]
+    }
+  ]
+}

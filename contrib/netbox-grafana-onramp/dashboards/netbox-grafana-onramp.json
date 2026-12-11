@@ -1,0 +1,428 @@
+{
+  "uid": "netbox-grafana-onramp",
+  "title": "NetBox, meet Grafana",
+  "description": "Intended topology from the NetBox data source. Logical cable paths, status colors, and a neighbor table come from the plugin. SNMP is the live check.",
+  "tags": [
+    "netbox",
+    "topology",
+    "onramp"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "annotations": {
+    "list": [
+      {
+        "name": "NetBox device changes",
+        "enable": true,
+        "iconColor": "purple",
+        "datasource": {
+          "type": "netboxlabs-netbox-datasource",
+          "uid": "netbox"
+        },
+        "target": {
+          "refId": "Anno",
+          "queryType": "annotations",
+          "objectTypes": [
+            "dcim.device"
+          ],
+          "limit": 100
+        }
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "netbox",
+        "label": "NetBox",
+        "type": "datasource",
+        "query": "netboxlabs-netbox-datasource",
+        "refresh": 1,
+        "current": {
+          "text": "NetBox",
+          "value": "netbox"
+        }
+      },
+      {
+        "name": "prom",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "current": {
+          "text": "grafanacloud-networko11ydev-prom",
+          "value": "grafanacloud-prom"
+        }
+      },
+      {
+        "name": "site",
+        "label": "Site",
+        "type": "query",
+        "datasource": {
+          "type": "netboxlabs-netbox-datasource",
+          "uid": "${netbox}"
+        },
+        "query": {
+          "refId": "var",
+          "objectType": "dcim/sites",
+          "valueField": "slug",
+          "textField": "name"
+        },
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": "$__all",
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "role",
+        "label": "Role",
+        "type": "query",
+        "datasource": {
+          "type": "netboxlabs-netbox-datasource",
+          "uid": "${netbox}"
+        },
+        "query": {
+          "refId": "var",
+          "objectType": "dcim/device-roles",
+          "valueField": "slug",
+          "textField": "name"
+        },
+        "refresh": 1,
+        "includeAll": true,
+        "allValue": "$__all",
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "NetBox tells you what should be connected. Grafana shows whether it is reporting.\n\nThe graph is the NetBox data source Topology query: logical cable paths, so a circuit resolves to the device on the far side. Color is the NetBox status. Click a node for the NetBox record. The bottom row is SNMP on the same device names."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Devices in selection",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 4
+      },
+      "datasource": {
+        "type": "netboxlabs-netbox-datasource",
+        "uid": "${netbox}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "netboxlabs-netbox-datasource",
+            "uid": "${netbox}"
+          },
+          "queryType": "objects",
+          "objectType": "dcim/devices",
+          "count": true,
+          "limit": 1,
+          "filters": [
+            {
+              "field": "site",
+              "operator": "",
+              "value": "$site"
+            },
+            {
+              "field": "role",
+              "operator": "",
+              "value": "$role"
+            }
+          ]
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "devices"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "nodeGraph",
+      "title": "Intended topology",
+      "description": "Logical cable paths from the NetBox data source. Circuits and patch panels resolve to the far device. Color follows NetBox status.",
+      "gridPos": {
+        "h": 16,
+        "w": 14,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "netboxlabs-netbox-datasource",
+        "uid": "${netbox}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "netboxlabs-netbox-datasource",
+            "uid": "${netbox}"
+          },
+          "queryType": "topology",
+          "connections": "logical",
+          "connectedOnly": true,
+          "limit": 500,
+          "filters": [
+            {
+              "field": "site",
+              "operator": "",
+              "value": "$site"
+            },
+            {
+              "field": "role",
+              "operator": "",
+              "value": "$role"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Neighbors",
+      "description": "Same topology as a table, one row each direction, so a device name joins to a metric label.",
+      "gridPos": {
+        "h": 16,
+        "w": 10,
+        "x": 14,
+        "y": 8
+      },
+      "datasource": {
+        "type": "netboxlabs-netbox-datasource",
+        "uid": "${netbox}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "netboxlabs-netbox-datasource",
+            "uid": "${netbox}"
+          },
+          "queryType": "topology-edges",
+          "connections": "logical",
+          "connectedOnly": true,
+          "limit": 500,
+          "filters": [
+            {
+              "field": "site",
+              "operator": "",
+              "value": "$site"
+            },
+            {
+              "field": "role",
+              "operator": "",
+              "value": "$role"
+            }
+          ]
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "device_id": true,
+              "peer_id": true
+            },
+            "renameByName": {
+              "device": "Device",
+              "device_role": "Role",
+              "device_site": "Site",
+              "peer": "Peer",
+              "peer_role": "Peer role",
+              "peer_site": "Peer site",
+              "link_kind": "Kind"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Add telemetry when the names match",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Devices reporting SNMP",
+      "description": "A NetBox device missing here is modeled, but it is not reporting.",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 25
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "expr": "count(count by (device_name) (last_over_time(snmp_CPU[15m]) or last_over_time(kentik_snmp_CPU[15m])))",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Reporting device names",
+      "description": "Join these names to the NetBox device names beside them.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 6,
+        "y": 25
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "expr": "count by (device_name) (last_over_time(snmp_CPU[15m]) or last_over_time(kentik_snmp_CPU[15m]))",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "renameByName": {
+              "device_name": "Device"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "NetBox devices",
+      "description": "Same selection as the graph. Name is the join key to SNMP.",
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 25
+      },
+      "datasource": {
+        "type": "netboxlabs-netbox-datasource",
+        "uid": "${netbox}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "netboxlabs-netbox-datasource",
+            "uid": "${netbox}"
+          },
+          "queryType": "objects",
+          "objectType": "dcim/devices",
+          "fields": [
+            "name",
+            "site",
+            "role",
+            "status",
+            "display_url"
+          ],
+          "limit": 500,
+          "filters": [
+            {
+              "field": "site",
+              "operator": "",
+              "value": "$site"
+            },
+            {
+              "field": "role",
+              "operator": "",
+              "value": "$role"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+name: sb-victoria
+
+services:
+  vmstorage-a:
+    image: ${VMSTORAGE_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:8482"
+      - "-vminsertAddr=:8400"
+      - "-vmselectAddr=:8401"
+    volumes:
+      - ${DATA_A}/vmstorage:/storage
+    labels:
+      bench.signal: metrics
+
+  vmstorage-b:
+    image: ${VMSTORAGE_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:8482"
+      - "-vminsertAddr=:8400"
+      - "-vmselectAddr=:8401"
+    volumes:
+      - ${DATA_B}/vmstorage:/storage
+    labels:
+      bench.signal: metrics
+
+  vmstorage-c:
+    image: ${VMSTORAGE_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:8482"
+      - "-vminsertAddr=:8400"
+      - "-vmselectAddr=:8401"
+    volumes:
+      - ${DATA_C}/vmstorage:/storage
+    labels:
+      bench.signal: metrics
+
+  vminsert:
+    image: ${VMINSERT_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageNode=vmstorage-a:8400"
+      - "-storageNode=vmstorage-b:8400"
+      - "-storageNode=vmstorage-c:8400"
+      - "-replicationFactor=3"
+      - "-httpListenAddr=:8480"
+    ports:
+      - "127.0.0.1:8480:8480"
+    depends_on:
+      - vmstorage-a
+      - vmstorage-b
+      - vmstorage-c
+    labels:
+      bench.signal: metrics
+
+  vmselect:
+    image: ${VMSELECT_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageNode=vmstorage-a:8401"
+      - "-storageNode=vmstorage-b:8401"
+      - "-storageNode=vmstorage-c:8401"
+      - "-replicationFactor=3"
+      - "-dedup.minScrapeInterval=1ms"
+      - "-httpListenAddr=:8481"
+    ports:
+      - "127.0.0.1:8481:8481"
+    depends_on:
+      - vmstorage-a
+      - vmstorage-b
+      - vmstorage-c
+    labels:
+      bench.signal: metrics
+
+  vl-a:
+    image: ${VLOGS_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:9428"
+    volumes:
+      - ${DATA_A}/vlogs:/storage
+    ports:
+      - "127.0.0.1:9428:9428"
+    labels:
+      bench.signal: logs
+
+  vl-b:
+    image: ${VLOGS_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:9428"
+    volumes:
+      - ${DATA_B}/vlogs:/storage
+    ports:
+      - "127.0.0.1:19428:9428"
+    labels:
+      bench.signal: logs
+
+  vl-c:
+    image: ${VLOGS_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:9428"
+    volumes:
+      - ${DATA_C}/vlogs:/storage
+    ports:
+      - "127.0.0.1:29428:9428"
+    labels:
+      bench.signal: logs
+
+  vlagent:
+    image: ${VLAGENT_IMAGE}
+    user: "0:0"
+    command:
+      - "-httpListenAddr=:9429"
+      - "-remoteWrite.url=http://vl-a:9428/insert/native"
+      - "-remoteWrite.url=http://vl-b:9428/insert/native"
+      - "-remoteWrite.url=http://vl-c:9428/insert/native"
+      - "-remoteWrite.tmpDataPath=/buffer"
+    volumes:
+      - ${DATA_A}/vlagent:/buffer
+    ports:
+      - "127.0.0.1:9429:9429"
+    depends_on:
+      - vl-a
+      - vl-b
+      - vl-c
+    labels:
+      bench.signal: logs
+
+  vt-a:
+    image: ${VTRACES_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:10428"
+    volumes:
+      - ${DATA_A}/vtraces:/storage
+    ports:
+      - "127.0.0.1:10428:10428"
+    labels:
+      bench.signal: traces
+
+  vt-b:
+    image: ${VTRACES_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:10428"
+    volumes:
+      - ${DATA_B}/vtraces:/storage
+    ports:
+      - "127.0.0.1:20428:10428"
+    labels:
+      bench.signal: traces
+
+  vt-c:
+    image: ${VTRACES_IMAGE}
+    user: "0:0"
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod=7d"
+      - "-httpListenAddr=:10428"
+    volumes:
+      - ${DATA_C}/vtraces:/storage
+    ports:
+      - "127.0.0.1:30428:10428"
+    labels:
+      bench.signal: traces
+
+  vtagent:
+    image: ${VTAGENT_IMAGE}
+    user: "0:0"
+    command:
+      - "-httpListenAddr=:10429"
+      - "-remoteWrite.url=http://vt-a:10428/insert/native"
+      - "-remoteWrite.url=http://vt-b:10428/insert/native"
+      - "-remoteWrite.url=http://vt-c:10428/insert/native"
+      - "-remoteWrite.tmpDataPath=/buffer"
+    volumes:
+      - ${DATA_A}/vtagent:/buffer
+    ports:
+      - "127.0.0.1:10429:10429"
+    depends_on:
+      - vt-a
+      - vt-b
+      - vt-c
+    labels:
+      bench.signal: traces

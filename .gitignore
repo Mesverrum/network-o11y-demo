@@ -136,3 +136,9 @@ tools/solarwinds-grafana-reference/*.env
 .DS_Store
 .DS_Store?
 *.docx
+
+workshop_creds.csv
+# Isolated LGTM vs Victoria bench output
+bench/lgtm-victoria/results/
+bench/lgtm-victoria/.ssm-params.json
+bench/lgtm-victoria/.bench.tar.gz

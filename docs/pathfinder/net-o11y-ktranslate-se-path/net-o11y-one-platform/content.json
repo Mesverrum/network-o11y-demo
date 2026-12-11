@@ -25,7 +25,7 @@
         {
           "id": "c",
           "text": "ktranslate replaces NCM and IPAM.",
-          "hint": "Those are a different project. Post in #sme-network."
+          "hint": "It does not, and it will not. NCM / IPAM is NetBox + Ansible — open-source third-party tools, not Grafana products. The change-management board is an example of Grafana showing their output next to device health."
         },
         {
           "id": "d",
