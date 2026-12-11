@@ -21,19 +21,25 @@ MGMT_IFACE = "mgmt0"
 
 
 def docker_ip(node: str, network: str) -> str:
-    fmt = f"{{{{(index .NetworkSettings.Networks \"{network}\").IPAddress}}}}"
-    proc = subprocess.run(
-        ["docker", "inspect", "-f", fmt, node],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    if proc.returncode != 0:
+    # newer containerlab keeps the SR Linux clab address on <node>-netns
+    fmt = f"{{{{with index .NetworkSettings.Networks \"{network}\"}}}}{{{{.IPAddress}}}}{{{{end}}}}"
+    running = False
+    for name in (node, f"{node}-netns"):
+        proc = subprocess.run(
+            ["docker", "inspect", "-f", fmt, name],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            continue
+        running = True
+        out = proc.stdout.strip()
+        if out and out != "<no value>":
+            return out
+    if not running:
         raise RuntimeError(f"{node} not running")
-    out = proc.stdout.strip()
-    if not out or out == "<no value>":
-        raise RuntimeError(f"no mgmt IP for {node} on {network}")
-    return out
+    raise RuntimeError(f"no mgmt IP for {node} on {network}")
 
 
 def api(base: str, token: str):

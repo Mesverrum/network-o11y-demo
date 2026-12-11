@@ -43,7 +43,9 @@ fi
 # Deploy only from a clean checkout of a pushed ref. Tracked edits on the host are how the
 # old /opt tree drifted from GitHub; sync with local/scripts/ssm-sync-colocated-git.py instead.
 if [[ "$DRY" != "1" && "${ALLOW_DIRTY:-0}" != "1" ]]; then
-  dirty="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no 2>/dev/null | wc -l)"
+  # local/configs/fabric is tracked but stage-fabric-profile.sh overwrites it with the colocated
+  # profile on every bring-up, so it is expected local state, not drift.
+  dirty="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no -- . ':(exclude)local/configs/fabric' 2>/dev/null | wc -l)"
   if [[ "$dirty" != "0" ]]; then
     say "refusing: ${REPO_ROOT} has ${dirty} modified tracked files (ALLOW_DIRTY=1 to override)"; exit 1
   fi

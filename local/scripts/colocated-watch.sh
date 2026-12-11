@@ -151,7 +151,7 @@ for node in "${SRL_NODES[@]}"; do
     restart_snmp "$node" "recv-q=$recvq"
     continue
   fi
-  ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$node" 2>/dev/null | awk '{print $1}')"
+  ip="$(bash "$(dirname "${BASH_SOURCE[0]}")/clab-node-ip.sh" "$node" 2>/dev/null || true)"
   [[ -n "$ip" ]] || continue
   if ! timeout 8 snmpget -v2c -c public -t 2 -r 0 "$ip:161" 1.3.6.1.2.1.1.5.0 >/dev/null 2>&1; then
     restart_snmp "$node" "snmpget timeout $ip"

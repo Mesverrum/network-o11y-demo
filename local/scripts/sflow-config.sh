@@ -81,7 +81,7 @@ fi
 
 for d in ${SFLOW_DEVICES}; do
   docker inspect "$d" >/dev/null 2>&1 || die "container ${d} not found"
-  src_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${CLAB_NET}\").IPAddress}}" "$d" 2>/dev/null || true)"
+  src_ip="$(bash "${ROOT}/scripts/clab-node-ip.sh" "$d" "${CLAB_NET}" 2>/dev/null || true)"
   [[ -n "$src_ip" && "$src_ip" != "<no value>" ]] || die "could not resolve mgmt IP for ${d} on ${CLAB_NET}"
 
   info "Configuring sFlow on ${d} (source ${src_ip})..."

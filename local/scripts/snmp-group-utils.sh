@@ -158,7 +158,7 @@ snmp_trap_port_for_node() {
   local clab_net="${CLAB_NETWORK:-clab}"
   local node_ip=""
   if command -v docker >/dev/null 2>&1; then
-    node_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${clab_net}\").IPAddress}}" "${node}" 2>/dev/null || true)"
+    node_ip="$(bash "${root}/scripts/clab-node-ip.sh" "${node}" "${clab_net}" 2>/dev/null || true)"
     [[ "${node_ip}" != "<no value>" ]] || node_ip=""
   fi
   python3 - "${root}" "${node}" "${node_ip}" <<'PY'

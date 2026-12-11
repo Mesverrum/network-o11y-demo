@@ -358,18 +358,20 @@ def wait_ready(base: str, token: str, retries: int = 12, delay: int = 5) -> None
 
 
 def docker_mgmt_ip(node: str, network: str) -> str | None:
-    fmt = f'{{{{(index .NetworkSettings.Networks "{network}").IPAddress}}}}'
-    try:
-        out = subprocess.check_output(
-            ["docker", "inspect", "-f", fmt, node],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return None
-    if not out or out == "<no value>":
-        return None
-    return out
+    # newer containerlab keeps the SR Linux clab address on <node>-netns
+    fmt = f'{{{{with index .NetworkSettings.Networks "{network}"}}}}{{{{.IPAddress}}}}{{{{end}}}}'
+    for name in (node, f"{node}-netns"):
+        try:
+            out = subprocess.check_output(
+                ["docker", "inspect", "-f", fmt, name],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            continue
+        if out and out != "<no value>":
+            return out
+    return None
 
 
 def ensure_tag(req, get_list, name: str, slug: str) -> int:
