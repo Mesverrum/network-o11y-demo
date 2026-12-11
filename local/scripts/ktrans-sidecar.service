@@ -8,7 +8,7 @@ Type=simple
 WorkingDirectory=/opt/network-o11y-demo/local/fleet-control/sidecar
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/etc/ktrans-sidecar/sidecar.env
-ExecStartPre=/opt/network-o11y-demo/local/fleet-control/sidecar/fetch-fm-token.sh
+ExecStartPre=/usr/bin/bash /opt/network-o11y-demo/local/fleet-control/sidecar/fetch-fm-token.sh
 EnvironmentFile=/etc/ktrans-sidecar/fm.env
 ExecStart=/usr/bin/python3 /opt/network-o11y-demo/local/fleet-control/sidecar/reconciler.py
 KillMode=mixed
