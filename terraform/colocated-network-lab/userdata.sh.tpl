@@ -10,6 +10,11 @@ REPO_ROOT=/opt/network-o11y-demo
 LAB_ROOT=/opt/network-o11y-demo/local
 
 install -d -m 0755 /opt
+# SSM is how we reach this host. Standard AL2023 ships the agent; make sure of it on any image.
+if ! systemctl list-unit-files amazon-ssm-agent.service >/dev/null 2>&1 || ! systemctl cat amazon-ssm-agent >/dev/null 2>&1; then
+  dnf install -y amazon-ssm-agent || true
+fi
+systemctl enable --now amazon-ssm-agent || true
 # Fresh AL2023 has no git — install before clone; full toolchain after clone.
 if ! command -v git >/dev/null 2>&1; then
   dnf install -y git

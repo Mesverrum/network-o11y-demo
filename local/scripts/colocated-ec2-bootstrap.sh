@@ -77,7 +77,10 @@ FLEET_INSTANCE_ID="${FLEET_INSTANCE_ID:-1544961}"
 FM_TOKEN_PARAM="${FM_TOKEN_PARAM:-/network-o11y-demo/ktrans-sidecar/fm-token}"
 SIDECAR_COLLECTOR_ID="${SIDECAR_COLLECTOR_ID:-ktrans-sidecar-colo}"
 SIDECAR_COLLECTOR_NAME="${SIDECAR_COLLECTOR_NAME:-colocated-k3s}"
-SIDECAR_ATTRIBUTES="${SIDECAR_ATTRIBUTES:-{\"site\":\"colocated\",\"role\":\"ktrans-sidecar\"}}"
+# Keep the JSON default in its own variable: "${X:-{...}}" ends the expansion at the first
+# closing brace and appends the last one to a value that is already set.
+_default_sidecar_attrs='{"site":"colocated","role":"ktrans-sidecar"}'
+SIDECAR_ATTRIBUTES="${SIDECAR_ATTRIBUTES:-${_default_sidecar_attrs}}"
 
 : "${GC_OTLP_URL:?GC_OTLP_URL required}"
 : "${GC_OTLP_ACCOUNT:?GC_OTLP_ACCOUNT required}"
