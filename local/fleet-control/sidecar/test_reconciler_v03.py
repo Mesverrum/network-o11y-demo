@@ -238,3 +238,30 @@ class Apply(Base):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class RenderBare(Base):
+    """Group files the lab reads are bare KEY=value; the generator uses split('=') + int()."""
+
+    def test_render_is_bare_and_generator_parses_ports(self):
+        text = R.render_group({"GROUP": "srl-hq", "TARGETS": "172.20.20.0/24", "METALISTEN_PORT": "9999", "TRAP_PORT": "1620"})
+        for line in text.splitlines():
+            if line.startswith("#") or "=" not in line:
+                continue
+            self.assertNotIn('"', line)
+            self.assertNotIn("'", line)
+        ports = {l.split("=", 1)[0]: int(l.split("=", 1)[1]) for l in text.splitlines() if l.startswith(("METALISTEN_PORT=", "TRAP_PORT="))}
+        self.assertEqual(ports, {"METALISTEN_PORT": 9999, "TRAP_PORT": 1620})
+
+    def test_unsafe_value_is_refused_without_printing_it(self):
+        (self.secrets / "srl-hq.env").write_text(
+            "SNMP_V2_COMMUNITY=two words here\nSNMP_VERSION=v2c\n", encoding="utf-8")
+        results, rendered = R.reconcile_sites(LIVE_SITES)
+        self.assertEqual(results["srl-hq"]["status"], "invalid")
+        self.assertNotIn("srl-hq", rendered)
+        self.assertNotIn("two words", json.dumps(results))
+        self.assertIn("SNMP_V2_COMMUNITY", json.dumps(results["srl-hq"]["errors"]))
+        self.assertEqual(results["srl-branch1"]["status"], "rendered")
+
+    def test_plain_community_still_renders(self):
+        self.assertEqual(R.unsafe_values({"SNMP_V2_COMMUNITY": "public", "TARGETS": "172.20.20.0/24,172.20.20.0/24"}), [])

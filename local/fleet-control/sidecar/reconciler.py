@@ -327,11 +327,23 @@ def resolve_site(name, spec, local):
     return values, errors
 
 
+# Group files are read by the lab's generator with plain `split("=")` readers and by
+# shell `source`, and the hand-written originals are bare KEY=value. Render the same
+# way. Quoting would make the generator see '"9999"' and fail int(). Values that a
+# bare line cannot carry safely are refused instead of quoted (see unsafe_values).
+SAFE_BARE_VALUE_RE = re.compile(r"^[A-Za-z0-9_.,:/@%+=\[\]!^~-]*$")
+
+
+def unsafe_values(values):
+    """Keys whose values cannot be written as bare KEY=value. Returns key names only."""
+    return sorted(k for k, v in values.items() if not SAFE_BARE_VALUE_RE.fullmatch(str(v)))
+
+
 def render_group(values):
     lines = [MARK, "# Fleet owns targets & schedule. SNMP secrets come from local-secrets or AWS Secrets Manager ARN."]
     lead = ("GROUP", "DISCOVERY_SOURCE", "TARGETS")
     for key in sorted(values, key=lambda k: (k not in lead, k)):
-        lines.append(f'{key}="{values[key]}"')
+        lines.append(f"{key}={values[key]}")
     return "\n".join(lines) + "\n"
 
 
@@ -393,6 +405,13 @@ def reconcile_sites(sites):
         values, errors = resolve_site(name, spec, local)
         if errors:
             results[name] = {"status": "invalid", "errors": errors}
+            continue
+        bad = unsafe_values(values)
+        if bad:
+            results[name] = {
+                "status": "invalid",
+                "errors": [f"{k} has characters a bare group line cannot carry (value not shown)" for k in bad],
+            }
             continue
         rendered[name] = render_group(values)
         results[name] = {
