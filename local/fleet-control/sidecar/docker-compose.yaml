@@ -4,10 +4,10 @@ services:
     container_name: ktrans-sidecar
     env_file: .env.fm
     environment:
-      FLEET_BASE: https://fleet-management-prod-014.grafana.net
-      FLEET_INSTANCE_ID: "1012307"
-      COLLECTOR_ID: ktrans-sidecar-dc1
-      COLLECTOR_ATTRIBUTES: '{"site":"dc1","role":"ktrans-sidecar"}'
+      FLEET_BASE: https://fleet-management-prod-028.grafana.net
+      FLEET_INSTANCE_ID: "1544961"
+      COLLECTOR_ID: ktrans-sidecar-colo
+      COLLECTOR_ATTRIBUTES: '{"site":"colocated","role":"ktrans-sidecar"}'
       POLL_SECONDS: "30"
       STATE_DIR: /state
       LOCAL_SECRETS_DIR: /local-secrets

@@ -147,7 +147,7 @@ export function TelemetryViews({ mode, sites, siteFilter, onSiteFilter, onNaviga
               <strong>No SNMP device metrics have arrived on this stack yet.</strong>
               <div style={{ color: 'var(--style-muted)', marginTop: 3 }}>
                 The sidecar has rendered <code>groups/*.env</code> from Fleet in render-only mode. Once a ktranslate
-                poller ships OTLP metrics to <code>marcnetterfield</code>, native Grafana timeseries panels mount in
+                poller ships OTLP metrics to <code>networko11ydev</code>, native Grafana timeseries panels mount in
                 place below.
               </div>
             </div>

@@ -1,8 +1,8 @@
 import { grafana } from '@grafana/pages';
 
-export const FLEET_BASE = 'https://fleet-management-prod-014.grafana.net';
+export const FLEET_BASE = 'https://fleet-management-prod-028.grafana.net';
 export const FLEET_DS_UID = 'fleet-api';
-export const STACK_INSTANCE_ID = '1012307';
+export const STACK_INSTANCE_ID = '1544961';
 
 export const ALLOWED_IMAGE_PREFIXES = [
   'kentik/ktranslate:',

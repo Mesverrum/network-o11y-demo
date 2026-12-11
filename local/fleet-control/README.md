@@ -33,6 +33,16 @@ Grafana Pages app ──writes──▶ Fleet pipelines (comment-only River bloc
 
 ## Status
 
-Tested on the personal `marcnetterfield` stack in WSL Docker (render only, no
-apply). Control plane is moving to `networko11ydev`; colocated k3s apply,
-listener pipelines (`local/listeners.json`) and hyphenated site IDs are next.
+Control plane is `networko11ydev` (Fleet prod-028, instance 1544961). The
+Pages app reads and writes Fleet through the `fleet-api` Infinity datasource
+on that stack (default permissions, allowed host prod-028 only). Draft page
+`a0628ba4-005f-461d-9ff7-c1b4e86b5117` (unpublished). The draft's project
+folder (with `.gcx-page.json` and `packages/`) lives outside git; copy
+`src/`, `pages.bindings.json` and `pages.design.json` from here over it, then
+`gcx --context networko11ydev pages drafts push --dir <folder>`. If that
+folder is lost before the page is published, start a new draft with
+`pages drafts create` and overlay the same files.
+
+The reconciler was tested on the personal `marcnetterfield` stack in WSL
+Docker (render only, no apply). Colocated k3s apply, listener pipelines
+(`local/listeners.json`) and hyphenated site IDs are next.

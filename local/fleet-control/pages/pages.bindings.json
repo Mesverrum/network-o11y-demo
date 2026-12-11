@@ -7,7 +7,7 @@
       "source": "url",
       "format": "table",
       "parser": "backend",
-      "url": "https://fleet-management-prod-014.grafana.net/collector.v1.CollectorService/ListCollectors",
+      "url": "https://fleet-management-prod-028.grafana.net/collector.v1.CollectorService/ListCollectors",
       "url_options": {
         "method": "POST",
         "body_type": "raw",
@@ -32,7 +32,7 @@
       "source": "url",
       "format": "table",
       "parser": "backend",
-      "url": "https://fleet-management-prod-014.grafana.net/pipeline.v1.PipelineService/ListPipelines",
+      "url": "https://fleet-management-prod-028.grafana.net/pipeline.v1.PipelineService/ListPipelines",
       "url_options": {
         "method": "POST",
         "body_type": "raw",

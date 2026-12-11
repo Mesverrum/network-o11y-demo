@@ -163,7 +163,7 @@ export function App() {
               {NAV_ITEMS.find((i) => i.id === tab)?.label ?? 'Overview'}
             </h1>
             <div style={{ fontSize: 12, color: 'var(--style-muted)' }}>
-              Stack <code>marcnetterfield</code> · Infinity <code>fleet-api</code> · Zero unsigned plugins
+              Stack <code>networko11ydev</code> · Infinity <code>fleet-api</code> · Zero unsigned plugins
             </div>
           </div>
 
