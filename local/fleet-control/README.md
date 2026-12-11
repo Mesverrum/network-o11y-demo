@@ -134,10 +134,18 @@ Nothing was applied, and the `/opt` checkout was not written.
   `apply -k` from the generator would roll every ktranslate pod back to upstream
   latest. Fixed in `524347d`: the generator now reads `KTRANSLATE_IMAGE` from
   `.env` and falls back to upstream latest when it is unset.
-  **Before any apply:** the host `.env` still says `quay.io/kentik/ktranslate:latest`.
-  Set it to `docker.io/srl-local/ktranslate:oplog-fix` first. That is a write to the
-  live host, so it needs an explicit go. Verified in a scratch copy with the
-  override set: no Deployment or image line differs from live.
+  Host `.env` now sets `KTRANSLATE_IMAGE=docker.io/srl-local/ktranslate:oplog-fix`
+  (one line changed, backup at `/root/fleet-render/env.before-image.bak` on the host).
+- **Applied 2026-12-10** with `kubectl apply -k` from a clean clone of origin
+  (`/root/fleet-clean`, origin `362fecc`) plus the host's gitignored inputs. No
+  discovery, no receiver reload, no prune. Result: three poller ConfigMaps updated
+  (comments and MIB order only). Six ktranslate Deployments showed `configured`:
+  the image did not change, but their `generation` went up by one, which means a
+  field outside the pod template was normalized. Pod templates are unchanged and
+  no pod restarted. `ktranslate-snmp-test-hq` was not touched. A second
+  `kubectl diff` is clean.
+- The ktranslate running processes still have the old poller MIB list until their
+  next restart. Pre-apply ConfigMap copy: `/root/fleet-render/pre-apply-pollers.yaml`.
 - With the live image substituted in the scratch copy, no Deployment differs.
   The flow, sFlow, syslog and SNMP Deployments match live exactly.
 - The flow-dns and gnmic ConfigMaps match live once the host `dnsmasq/` is used.
