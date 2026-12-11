@@ -37,7 +37,7 @@ Services: `alloy`, `gnmic`, `ktranslate_snmp_srl-hq`, `ktranslate_flow`, `ktrans
 - `apply-fabric-config.sh` / `make fabric-apply` / `make fabric-up` — load `configs/fabric/*.cfg` (default path: SNMP-only via `enable-snmp-srl.sh`; `FULL_FABRIC=1` pipes entire flat cfg — risky on running lab)
 - `staggered-up.sh` — default `make up` path: fabric nodes then collectors one-by-one (`LAB_STAGGER_SECS`, logs RAM)
 - `stabilize-lab.sh` / `make stabilize` — recover without `clab deploy --reconfigure` (start SRL, apply fabric, discover)
-- `snmp-check.sh` / `make snmp-check` — TARGETS vs live clab IPs, snmpget, devices yaml, poller logs, Grafana `kentik_snmp_*` (not `DeviceMetrics`)
+- `snmp-check.sh` / `make snmp-check` — TARGETS vs live clab IPs, snmpget, devices yaml, poller logs, Grafana `snmp_*` (not `DeviceMetrics`)
 - `finish-bringup.sh` / `make snmp-recover` — after clab IP drift: enable SNMP → `sync-snmp-discovery.sh`
 - `finish-flows.sh` / `make finish-flows` — EVPN check, softflowd, traffic, verify `network_io_by_flow_bytes` in Grafana
 - `lab-log.sh` / `lab-log-status` / `lab-log-events` — audit trail in `state/lab-actions.log` + `docker-events.log` (container die/stop correlation)

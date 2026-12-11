@@ -15,8 +15,8 @@ alwaysApply: false
 ## Conventions (any stack)
 
 - **`$device`** = single-device selector variable (PromQL label `device_name`); may be named `$instance` or `$device_name` on import.
-- **ktranslate SNMP bps:** `(kentik_snmp_ifHC*Octets{...}) * 8 / <poll_sec>` — not `rate(kentik_snmp_*)`.
-- **`has_ping`** gates on `kentik_ping_*`, not `kentik_snmp_*`.
+- **ktranslate SNMP bps:** `rate(ifHC*Octets{...}[$__rate_interval]) * 8` (Alloy turns the deltas into cumulative counters). The old `kentik_snmp_*` `* 8 / 60` form no longer matches any series.
+- **`has_ping`** gates on `kentik_ping_*` filtered by `device_name`. Ping series have no `snmp_target`. SNMP gates use `snmp_target`.
 - **Gate metric** must match what panels query (`MemoryUtilization` vs `hrStorageUsedPercent`, etc.).
 - **Tables:** `labelsToFields` → `merge` → `organize`; hide `deployment_host`.
 - **Device Details:** no `provider` filter in panel queries; use `max by(device_name)` on drill-downs.

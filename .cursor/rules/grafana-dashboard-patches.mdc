@@ -42,9 +42,13 @@ These are fixes the operator applies via Grafana Assistant / UI. **Do not overwr
 
 | Topic | Use (operator pattern) | Do not use |
 |-------|------------------------|------------|
-| **Memory %** | `kentik_snmp_MemoryUtilization{$sel}` | `100 * MemoryUsed / (MemoryUsed + MemoryAvailable)`; `last_over_time` ratio hacks |
-| **Interface bps** | `(kentik_snmp_ifHCInOctets{...}) * 8 / 60` | `rate(kentik_snmp_ifHC*Octets[...])` |
-| **Interface errors/s** | `(kentik_snmp_ifInErrors{...}) / 60` | `rate(kentik_snmp_if*Errors[...])` |
+| **Memory %** | `snmp_MemoryUtilization{$sel}` | `100 * MemoryUsed / (MemoryUsed + MemoryAvailable)`; `last_over_time` ratio hacks |
+| **Interface bps** | `rate(ifHCInOctets{...}[$__rate_interval]) * 8` | `(kentik_snmp_ifHCInOctets{...}) * 8 / 60` (old delta math, series no longer exist) |
+| **Interface errors/s** | `rate(ifInErrors{...}[$__rate_interval])` | raw `ifInErrors` divided by anything (it is cumulative) |
+| **Interface error %** | `100 * rate(ifInErrors{...}[$__rate_interval]) / (rate(ifHCInUcastPkts{...}[$__rate_interval]) + 1)` | raw counter over a packet rate |
+| **Device / interface labels** | `snmp_target`, `snmp_group`, `ifName`, `ifAlias`, `ifDescr` | `device_name`, `tags_snmp_group`, `if_interface_name`, `provider` on SNMP series |
+| **Ping** | `kentik_ping_*{device_name=~"$instance"}` (Alloy does not rename ping) | `snmp_target` on ping series |
+| **Table rename / index keys** | Current label names (`ifName`, `snmp_group`) | Old names (a rename keyed on `if_interface_name` silently does nothing) |
 | **Flow bytes** | `max_over_time(network_io_by_flow_bytes[...])` | `rate(network_io_by_flow_bytes[...])` |
 | **Trap volume** | Loki: `count_over_time({service_name=~"ktranslate.*"} \|~ "(?i)(KSnmpTrap\|linkDown\|…)" [$__interval])` | `rate(kentik_ktranslate_chf_kkc_snmp_traps[5m])` |
 | **Syslog volume** | Loki: `sum by (severity) (count_over_time({service_name=~"ktranslate.*"} \| json \| severity != "" [$__interval]))` | `rate(kentik_ktranslate_chf_kkc_syslog_messages[5m])` |
@@ -58,9 +62,8 @@ These are fixes the operator applies via Grafana Assistant / UI. **Do not overwr
 | **SNMP tables** | `labelsToFields` → `merge` → `organize`; hide `deployment_host`, `src_addr`, … | Raw instant tables; missing `merge` (shows 1 row only) |
 | **Device drill-down** | `/d/ktranslate-device-details?var-instance=${__data.fields.device_name}` | Legacy `magz6qw1` UID |
 | **New Device Details UI (ktranslate)** | Follow `docs/grafana-network-dashboard-design-patterns.md` | Ad-hoc layout/naming/table transforms |
-| **New Device Details UI (Alloy A0–A4)** | Follow `docs/grafana-alloy-network-dashboard-design-patterns.md` | ktranslate PromQL (`kentik_snmp_*`, `* 8 / 60`, raw `tBgp*`) |
 
-**SNMP inventory:** `count by (device_name) (kentik_snmp_CPU)` — **not** `kentik_snmp_DeviceMetrics` (AWS path only).
+**SNMP inventory:** `count by (snmp_target) (snmp_CPU)` — **not** `kentik_snmp_DeviceMetrics` (AWS path only). The Alloy A0–A4 boards are retired; do not recreate them.
 
 ---
 

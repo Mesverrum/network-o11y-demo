@@ -76,9 +76,8 @@ v2 dashboards store layout in **`spec.layout`**, panels in **`spec.elements`** (
 gcx --context <stack> --agent dashboards get <uid> -o json > /tmp/dash.json
 
 # 2) Patch spec.elements[*] only (queries, descriptions, heights)
-#    Interface bps (ktranslate delta gauges, 60s poll):
-#      rate(kentik_snmp_ifHCInOctets[$__rate_interval]) * 8
-#    → (kentik_snmp_ifHCInOctets{...}) * 8 / 60
+#    Interface bps (cumulative counters after the Alloy alignment):
+#      rate(ifHCInOctets{...}[$__rate_interval]) * 8
 
 # 3) Write back
 gcx --context <stack> --agent dashboards update <uid> -f /tmp/dash.json
@@ -190,7 +189,7 @@ Common regression: blank `legendFormat` on multi-query panels → all series sho
 
 | Situation | Action |
 |-----------|--------|
-| Panel has explicit `legendFormat` (`{{if_interface_name}}`, `Established`, `__auto`) | **Leave unchanged** |
+| Panel has explicit `legendFormat` (`{{ifName}}`, `Established`, `__auto`) | **Leave unchanged** |
 | Single-query panel with empty legend | **Leave unchanged** (Grafana auto-label is fine) |
 | Multi-query panel, 2+ queries with empty `legendFormat` | Fill heuristically: `{{device_name}}`, `{{device_name}} {{if_Description}}`, `{{service_name}}` |
 
@@ -232,7 +231,7 @@ Report: `local/.dash-payloads/bps-v2-patch-report-<context>.json`
 3. **UI spot-check:** Device Details still shows all tabs (Overview, Interfaces, BGP, …), not one flattened page.
 4. **Legends:** multi-series panels have distinct, readable legend labels.
 5. **Heights:** no obvious half-page empty markdown blocks; charts tall enough to read without dashboard-level scroll on a 1080p display.
-6. **BPS panels:** no remaining `rate(kentik_snmp_ifHCInOctets` / `ifHCOutOctets` in the manifest.
+6. **BPS panels:** no remaining `kentik_snmp_*` names or `* 8 / 60` delta math in the manifest.
 
 ---
 
@@ -302,13 +301,13 @@ Live export: `local/.dash-payloads/marcnetterfield-live/ktranslate-device-detail
 
 **Expanding for new hardware/vendor:** ktranslate — [`docs/grafana-network-dashboard-expand-hardware.md`](grafana-network-dashboard-expand-hardware.md). Alloy — [`docs/grafana-alloy-network-dashboard-expand-hardware.md`](grafana-alloy-network-dashboard-expand-hardware.md).
 
-**Variables:** `provider` → `instance` (device name). Do not confuse with Device Summary's `device_name`.
+**Variables:** `instance` is the device (`snmp_target`). The fleet boards use `$snmp_target`. Flow, ping and CHF series still use `device_name`.
 
 | Pattern | Operator edit (live) |
 |---------|----------------------|
-| Per-device SNMP | `max by(device_name)(kentik_snmp_*{device_name=~"$instance"})` — collapses ghost `src_addr` / old poller series |
-| Interface bps | `clamp_max(topk(25, max by(if_interface_name)((kentik_snmp_ifHCInOctets{...}) * 8 / 60)), 100e9)` |
-| Memory % | `kentik_snmp_MemoryUtilization{device_name=~"$instance"}` |
+| Per-device SNMP | `max by(snmp_target)(snmp_*{snmp_target=~"$instance"})` — collapses ghost `src_addr` / old poller series |
+| Interface bps | `clamp_max(topk(25, max by(ifName)(rate(ifHCInOctets{...}[$__rate_interval]) * 8)), 100e9)` |
+| Memory % | `snmp_MemoryUtilization{snmp_target=~"$instance"}` |
 | Memory bytes chart | `MemoryUsed` / `MemoryFree` with `max by(device_name)` and `* 1024` |
 | Ping | `kentik_ping_*{device_name=~"$instance"}` |
 | Collection age | `time() - max_over_time(timestamp(kentik_ping_AvgRttMs{...})[24h:1m])` |
@@ -378,9 +377,9 @@ Dashboard panels **Firing Network Alerts** / **Active Network Alerts** query:
 `ALERTS{alertstate="firing", category="network"}` (populates after rules pass their `for` window).
 
 **Memory:** profile tags `MemoryUsed` + `MemoryFree` (SRL `sgiKbMemoryAvailable` → `MemoryFree` tag).
-ktranslate auto-exports `kentik_snmp_MemoryUtilization` — use that in dashboards/alerts, not a manual formula.
+ktranslate auto-exports `snmp_MemoryUtilization` (after Alloy renames it) — use that in dashboards/alerts, not a manual formula.
 
-**WAN traffic:** filter `if_Alias=~".*WAN.*"` (SRL maps `interface description` → SNMP ifAlias).  
+**WAN traffic:** filter `ifAlias=~".*WAN.*"` (SRL maps `interface description` → SNMP ifAlias).  
 Lab: `leaf1/leaf2 ethernet-1/49`, `spine1 ethernet-1/1` + `ethernet-1/2` (`apply-wan-ifalias.py`).
 
 **Traps:** CHF `kentik_ktranslate_chf_kkc_snmp_traps`; logs `{service_name=~"ktranslate.*"} |= "KSnmpTrap"`.  
@@ -390,7 +389,7 @@ Generate: `make -C local traps` / `events-loop`.
 `tBgpPeerNgConnState` string label; hardware uses `tmnxHwOperState`, `tmnxPhysChassisFanOperStatus`,
 `tmnxPhysChassisPMOutputStatus` (Nokia SRL TIMETRA-CHASSIS-MIB).
 
-**Fleet breakdown:** `provider`, `tags_kentik_model`, `service_name` (poller) from `kentik_snmp_if_OperStatus`.
+**Fleet breakdown:** `snmp_group`, `tags_kentik_model` from `ifOperStatus` (no `provider` or poller `service_name` label on SNMP series after alignment).
 
 **Grafana alerts:** `python3 local/scripts/provision-network-alerts.py` — 12 rules in folder `network-lab`,
 group `Network Lab / ktranslate`, label `category=network`. Dashboard uses `ALERTS{alertstate="firing",category="network"}`.

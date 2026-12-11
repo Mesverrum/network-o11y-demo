@@ -131,7 +131,7 @@ endif
 	@echo ""
 	@echo "Lab is up — SNMP, flows, syslog, traps, sFlow, and gNMI should be streaming."
 	@echo "Verify: make status"
-	@echo "Grafana SNMP:  count by (device_name) (kentik_snmp_CPU)"
+	@echo "Grafana SNMP:  count by (snmp_target) (snmp_CPU)"
 	@echo "Grafana flows: count(network_io_by_flow_bytes)"
 	@echo "Opt out of auto workloads: LAB_AUTO_TRAFFIC=0 LAB_AUTO_INTERNET_PROBES=0 LAB_AUTO_EVENTS=0 in .env"
 

@@ -23,7 +23,7 @@
 1. **One ktranslate container per traffic type** — SNMP polling and SNMP traps share **`ktranslate_snmp_*`** (same process, same config file). NetFlow, sFlow, and syslog each get their own container. Never combine SNMP with flow or syslog in one instance.
 2. **Alloy is the OTLP sink** — ktranslate instances export gRPC OTLP to Alloy; Alloy forwards to Grafana Cloud.
 3. **SNMP uses discover → poller** on the laptop lab (`make discover`); EKS uses a static device list in `k8s/telemetry/ktranslate-config.yaml`. The poller only walks `global.mibs_enabled`. `make generate` / `make discover` unions each device's `discovered_mibs` onto that list (seed is `IF-MIB` plus lab `TIMETRA-*`). Pin with `MIBS_ENABLED=` or `ADD_DISCOVERED_MIBS=0` on the group file.
-4. **Metric names are `kentik_snmp_*` and `network_io_by_flow*`** — verify with `count by (device_name) (kentik_snmp_CPU)` and `count(network_io_by_flow_bytes)` (**not** `kentik_snmp_DeviceMetrics`, which is the AWS integrations path). Each SNMP poller stamps **`tags_snmp_group`** (from `GROUP=` in `groups/*.env` via `global.user_tags.snmp_group`) on its series. Flow **rollups** get datapoint label `integration=ktranslate-netflow` in Alloy; CHF and logs keep `ktranslate-*` per container. **Ktranslate dashboards 00–04:** edit in [KtransToGrafana](https://github.com/Mesverrum/KtransToGrafana) `dashboards/`; push with `make -C local dash-push`. **Flow dashboard labels, geomap, and PromQL pitfalls:** [`docs/grafana-dashboard-playbook.md`](grafana-dashboard-playbook.md) § Flow Summary dashboard.
+4. **Metric names are the Alloy-aligned `snmp_*` / stock `if*` names and `network_io_by_flow*`** — verify with `count by (snmp_target) (snmp_CPU)` and `count(network_io_by_flow_bytes)` (**not** `kentik_snmp_DeviceMetrics`, which is the AWS integrations path). Each SNMP poller stamps `tags_snmp_group`, which Alloy renames to **`snmp_group`** (from `GROUP=` in `groups/*.env` via `global.user_tags.snmp_group`) on its series. Flow **rollups** get datapoint label `integration=ktranslate-netflow` in Alloy; CHF and logs keep `ktranslate-*` per container. **Ktranslate dashboards 00–04:** edit in [KtransToGrafana](https://github.com/Mesverrum/KtransToGrafana) `dashboards/`; push with `make -C local dash-push`. **Flow dashboard labels, geomap, and PromQL pitfalls:** [`docs/grafana-dashboard-playbook.md`](grafana-dashboard-playbook.md) § Flow Summary dashboard.
 5. **Flow, sFlow, and syslog mount a generated device catalog** (`config/catalog.yaml`) that `@`-includes every group's `state/devices-<group>.yaml`. ktranslate matches flows/syslog to devices by `device_ip` and applies `global.user_tags` / per-device `user_tags` without polling (`--flow_only=true` on flow, sFlow, and syslog). **`flow_dns`** (dnsmasq sidecar) supplies reverse PTR for `src_host`/`dst_host` from the device catalog plus optional lab extras; upstream recursion reaches host DNS. After any group's discovery run changes a device list, `reload-ktranslate-devices.sh` refreshes DNS and restarts catalog consumers and SNMP pollers.
 
 ```mermaid
@@ -74,7 +74,7 @@ Or one command: `.\oneclick\deploy.ps1` (Windows), `make deploy` (macOS).
 **Verify:**
 
 ```promql
-count by (device_name) (kentik_snmp_CPU)
+count by (snmp_target) (snmp_CPU)
 count(network_io_by_flow_bytes)
 topk(20, network_io_by_flow_bytes)
 ```

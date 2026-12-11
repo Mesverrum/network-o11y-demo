@@ -137,8 +137,8 @@ def query(q: str):
         return json.load(resp).get("data", {}).get("result", [])
 
 checks = [
-    ("count by (device_name, tags_snmp_group) (kentik_snmp_CPU)", "SNMP devices (CPU series)"),
-    ('count({__name__=~"kentik_snmp.*"})', "total kentik_snmp_* series"),
+    ('count by (snmp_target, snmp_group) (snmp_CPU{collector="ktranslate"})', "SNMP devices (CPU series)"),
+    ('count({job_snmp="integrations/snmp",collector="ktranslate"})', "total ktranslate SNMP series"),
 ]
 for promql, label in checks:
     results = query(promql)
@@ -147,7 +147,7 @@ for promql, label in checks:
         continue
     if promql.startswith("count by"):
         parts = sorted(
-            f"{r['metric'].get('device_name', '?')}@{r['metric'].get('tags_snmp_group', '?')}"
+            f"{r['metric'].get('snmp_target', '?')}@{r['metric'].get('snmp_group', '?')}"
             for r in results
         )
         print(f"  {label}: {', '.join(parts)}")

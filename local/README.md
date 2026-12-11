@@ -28,7 +28,7 @@ The AWS/EKS path under `../k8s/` and `../terraform/` is unchanged.
 
 | Stream | Path |
 |--------|------|
-| SNMP | SR Linux → `ktranslate_snmp_srl-hq` → Alloy → Grafana Cloud (`kentik_snmp_*`) |
+| SNMP | SR Linux → `ktranslate_snmp_srl-hq` → Alloy → Grafana Cloud (`snmp_*` and stock `if*` names) |
 | NetFlow | softflowd on clients → `ktranslate_flow` → Alloy → GC (`network_io_by_flow`) |
 | Syslog | SR Linux → `ktranslate_syslog` → Alloy → GC |
 | gNMI | SR Linux → `gnmic` (OTLP) → Alloy → GC (`gnmi_*`, `job="gnmic"`) |
@@ -122,7 +122,7 @@ make down
 Explore → Prometheus (ktranslate OTLP path — **not** AWS `integrations/snmp` metric names):
 
 ```promql
-count by (device_name) (kentik_snmp_CPU)
+count by (snmp_target) (snmp_CPU)
 ```
 
 ```promql
@@ -287,7 +287,7 @@ gNMI targets, and flow/event destinations before restarting the collectors.
   **ktranslate-netflow** integration: flow rollups use metric `network_io_by_flow` + datapoint label `integration=ktranslate-netflow` (CHF/logs keep `ktranslate-*` service names).
 - Add another credential group by copying `groups/srl-hq.env.sample` →
   `groups/<name>.env`, assigning unique `METALISTEN_PORT` / `TRAP_PORT`, then `make generate && make up && make discover GROUP=<name>`.
-  `GROUP=` becomes **`tags_snmp_group`** on SNMP metrics (poller `global.user_tags`).
+  `GROUP=` becomes `tags_snmp_group` on the raw ktranslate series (poller `global.user_tags`), and Alloy renames it to **`snmp_group`**.
   Colocated EC2 uses `srl-hq`, `srl-branch1`, `srl-branch2` samples — see [`docs/colocated-topology.md`](docs/colocated-topology.md).
 
 Upstream docs: [KtransToGrafana README](https://github.com/Mesverrum/KtransToGrafana) ·
@@ -346,7 +346,7 @@ bash scripts/enable-snmp-srl.sh   # if SNMP only: connection refused on :161
 make stabilize           # full recovery without clab --reconfigure
 ```
 
-**SRL up but no `kentik_snmp_*` in Grafana?** Run `make snmp-check` first. If `snmpget` works but Explore is empty, you may be querying `kentik_snmp_DeviceMetrics` (wrong — use `kentik_snmp_CPU` above) or MCP is on a different stack than `GC_OTLP_*` in `.env`. If `snmpget` times out: `bash scripts/enable-snmp-srl.sh`. If devices yaml is stale or IPs drifted: `make snmp-discover`. See `AGENTS.md` → *Investigation playbook*.
+**SRL up but no `snmp_*` in Grafana?** Run `make snmp-check` first. If `snmpget` works but Explore is empty, you may be querying `kentik_snmp_DeviceMetrics` (wrong — use `snmp_CPU` above) or MCP is on a different stack than `GC_OTLP_*` in `.env`. If `snmpget` times out: `bash scripts/enable-snmp-srl.sh`. If devices yaml is stale or IPs drifted: `make snmp-discover`. See `AGENTS.md` → *Investigation playbook*.
 
 **Avoid** `clab deploy --reconfigure` unless you intend to reset the whole lab — it SIGTERM-stops all nodes.
 
@@ -386,7 +386,7 @@ Cursor rules: [`.cursor/rules/local-lab.mdc`](../.cursor/rules/local-lab.mdc) (a
 
 1. `cd local` on a **native ext4** checkout (WSL: `~/projects/...`, not `/mnt/c`) → copy `.env.example` + `groups/srl-hq.env.sample` → user provides `GC_OTLP_*`
 2. `make generate` → (`chown` on Linux/WSL if needed) → `make check` → `make up`
-3. Verify on **user's** stack: `count by (device_name) (kentik_snmp_CPU)` and `count(network_io_by_flow_bytes)` — not `kentik_snmp_DeviceMetrics`
+3. Verify on **user's** stack: `count by (snmp_target) (snmp_CPU)` and `count(network_io_by_flow_bytes)` — not `kentik_snmp_DeviceMetrics`
 4. On failure: `make snmp-check` / `bash scripts/finish-flows.sh` → then `make stabilize` — not `clab deploy --reconfigure`
 
 Update `AGENTS.md`, `.cursor/rules/`, and this README when local lab behavior changes.

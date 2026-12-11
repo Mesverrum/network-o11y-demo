@@ -10,7 +10,7 @@
 
 **SE customer demo (networko11ydev, ktranslate only):** [`docs/ktranslate-se-demo-talk-track.md`](docs/ktranslate-se-demo-talk-track.md) — click path + SolarWinds “what they just asked” Q&A. Do not send SEs to the Alloy Network Fork folder.
 
-**Workshop webinar (shared Grafana Cloud stack):** student SNMP story is the **colocated 3-site Clos** — `srl-hq` (`spine1`, `leaf1`, `leaf2`), `srl-branch1` (`leaf-br1`), `srl-branch2` (`leaf-br2`). Dual-ship stays on marcnetterfield1 and networko11ydev. The old shared workshop stack was deleted. Restore: `python3 local/scripts/ssm-alloy-ktranslate-parallel.py`. Student order: login → explore (healthy) → shared synthetics (`workshop-tcp` / `workshop-tr` already created) → you inject `leaf1` `ethernet-1/1` (`python3 local/scripts/ssm-workshop-inject-fault.py start`) → they hunt → Infinity. Do not hand out Prom/Loki tokens or have them import JSON. Optional campus vendors (`fw-01`, `core-*`, `dist-*`, `access-*`, `tags_snmp_group=campus`) stay off the hunt dashboards. Building 4 / Check Point / EdgeConnect names stay Infinity mocks. See [`local/workshop/README.md`](local/workshop/README.md).
+**Workshop webinar (shared Grafana Cloud stack):** student SNMP story is the **colocated 3-site Clos** — `srl-hq` (`spine1`, `leaf1`, `leaf2`), `srl-branch1` (`leaf-br1`), `srl-branch2` (`leaf-br2`). Dual-ship stays on marcnetterfield1 and networko11ydev. The old shared workshop stack was deleted. Restore: `python3 local/scripts/ssm-alloy-ktranslate-parallel.py`. Student order: login → explore (healthy) → shared synthetics (`workshop-tcp` / `workshop-tr` already created) → you inject `leaf1` `ethernet-1/1` (`python3 local/scripts/ssm-workshop-inject-fault.py start`) → they hunt → Infinity. Do not hand out Prom/Loki tokens or have them import JSON. Optional campus vendors (`fw-01`, `core-*`, `dist-*`, `access-*`, `snmp_group=campus`) stay off the hunt dashboards. Building 4 / Check Point / EdgeConnect names stay Infinity mocks. See [`local/workshop/README.md`](local/workshop/README.md).
 
 **Open work (start here next session):** Topology-exporter **restart hole is fixed and deployed** (LD-13 hold: empty Alloy ingest must not overwrite `snapshot.json`; colocated glue on `/var/lib/topology-exporter`). Do not re-litigate that. Colocated gNMI LLDP refresh after clab IP drift is now part of the parallel restore. Scripted faults rotate one at a time under `fault-rotation.service` (`python3 local/scripts/ssm-fault-rotation.py`). events-loop, including the 5s `leaf1 ethernet-1/49` bounce, runs only during its own slot. Stop that unit before a live workshop hunt. WAN circuit-fault webhook + inhibit dashboard is in the repo (`python3 local/scripts/provision-lab-circuit-fault.py`, UID `lab-circuit-fault`) — deploy needs AWS SSO. Next product slice: (1) Alloy flow `devicejoin` so catalog names (`client1`) beat EC2 PTRs, (2) one-page design-partner slice (what v1 is / is not). Still open: NLB TCP `:8080` + NLB traceroute from the colocated VPC (`.cursor/rules/open-aws-synthetic-probe.mdc`); Host Monitoring **Host** ↔ conversation **Endpoint** join when that preview is on this stack (`local/fixtures/conversation-kg/README.md` § Open). Lab stays **AWS colocated**, ktranslate + Alloy parallel — do not start the laptop Clos.
 
@@ -124,7 +124,7 @@ From repo root: `make local-up` ≡ `make -C local up`.
 Use Grafana Explore → Prometheus (or Grafana Cloud MCP if authenticated to **their** stack). **Do not use `kentik_snmp_DeviceMetrics`** — that rollup exists on AWS `integrations/snmp` dashboards, **not** on the ktranslate OTLP path. See [Metric names & PromQL](#metric-names--promql-ktranslate-otlp-path).
 
 ```promql
-count by (device_name) (kentik_snmp_CPU)
+count by (snmp_target) (snmp_CPU)
 ```
 
 Expect **three** devices: `spine1`, `leaf1`, `leaf2`.
@@ -172,7 +172,7 @@ Expect **11** running containers (5 fabric + 6 collectors) when healthy. With op
 | BGP/EVPN/SNMP missing after deploy | Fabric config not applied or postdeploy race | `make -C local fabric-apply` or `make stabilize`; confirm repo is on **WSL ext4**, not `/mnt/c` |
 | `leaf1` stuck / yang reload | Fabric boot race | Wait; or `docker restart leaf1` then `make stabilize` |
 | No flows in Grafana | **softflowd target IP stale** after `ktranslate_flow` recreate (clab IP drift), softflowd not running, or wrong PromQL (`rate()` on rollup) | Agent: compare `docker exec client1 pgrep -a softflowd` `-n` IP vs `docker inspect ktranslate_flow` clab IP; `make -C local softflowd` + `make traffic`; wait ~90s; verify `count(network_io_by_flow_bytes)` |
-| SNMP looks empty in Grafana but poller healthy | Wrong PromQL (`kentik_snmp_DeviceMetrics` does not exist) or MCP on different stack than lab | `make snmp-check`; use `count by (device_name) (kentik_snmp_CPU)` — see [Metric names](#metric-names--promql-ktranslate-otlp-path) |
+| SNMP looks empty in Grafana but poller healthy | Wrong PromQL (`kentik_snmp_DeviceMetrics` does not exist) or MCP on different stack than lab | `make snmp-check`; use `count by (snmp_target) (snmp_CPU)` — see [Metric names](#metric-names--promql-ktranslate-otlp-path) |
 | ktranslate SNMP `connection refused` on :161 | Stale device IP **or** SNMP agent down on mgmt NI | `make snmp-check` (compare TARGETS vs live clab IPs); if IPs drifted: `make snmp-recover`; if snmpget times out: `bash scripts/enable-snmp-srl.sh` |
 | `FULL_FABRIC=1` / broken `apply-fabric-node` | Can wedge `net_inst_mgr` or wipe mgmt NI | **Do not** set unless user asks; prefer `make fabric-apply` (SNMP-only path) or `make down && make up` |
 | Discovery permission error | `config/` / `state/` ownership | `sudo chown -R 1000:1000 config state` (Linux/WSL) |
@@ -188,13 +188,13 @@ Expect **11** running containers (5 fabric + 6 collectors) when healthy. With op
 
 | Symptom | First command | What it tells you |
 |---------|---------------|-------------------|
-| "SNMP broken" | `make -C local snmp-check` | TARGETS vs live `clab` IPs, `snmpget`, `state/devices-srl.yaml`, poller logs, Grafana `kentik_snmp_*` count |
+| "SNMP broken" | `make -C local snmp-check` | TARGETS vs live `clab` IPs, `snmpget`, `state/devices-srl.yaml`, poller logs, Grafana `snmp_*` count |
 | "No flows" | Agent runs `make -C local softflowd` + `make traffic` (or `finish-flows` if EVPN/fabric suspect) | Compare softflowd `-n` IP vs `ktranslate_flow` clab IP; then Grafana `count(network_io_by_flow_bytes)` |
 | "Containers keep dying" | `make -C local lab-log-status` | `state/lab-actions.log` (our scripts) + `docker-events.log` (which container stopped) |
 
 **Decision tree (SNMP):**
 
-1. **`snmp-check` → snmpget works, Grafana has `kentik_snmp_*`** → SNMP is fine. User likely queries `kentik_snmp_DeviceMetrics` or an AWS `integrations/snmp` dashboard. Retarget panels or use lab dashboards under `local/.dash-payloads/`.
+1. **`snmp-check` → snmpget works, Grafana has `snmp_*`** → SNMP is fine. User likely queries `kentik_snmp_DeviceMetrics` or an AWS `integrations/snmp` dashboard. Retarget panels or use lab dashboards under `local/.dash-payloads/`.
 2. **`snmpget` fails, TARGETS ≠ live clab IPs** → IP drift after clab redeploy. `make snmp-recover` (`finish-bringup.sh`: refresh TARGETS → discover → reload poller).
 3. **`snmpget` fails, IPs match, `connection refused` in poller logs** → SNMP agent on device. `bash scripts/enable-snmp-srl.sh`; confirm `oper-state up` on `system snmp network-instance mgmt`.
 4. **snmpget works, Grafana empty, flows present** → stack mismatch (lab `.env` `GC_OTLP_*` vs Grafana MCP token) or Alloy down. Verify `GC_OTLP_*`; `docker logs alloy --tail 50`.
@@ -240,7 +240,7 @@ Expect **11** running containers (5 fabric + 6 collectors) when healthy. With op
 
 ### SNMP diagnosis (SRL up but empty Grafana)
 
-**Symptom:** devices look healthy in `docker ps`, but Explore has no `kentik_snmp_*` and ktranslate logs show `recvfrom: connection refused` on UDP 161.
+**Symptom:** devices look healthy in `docker ps`, but Explore has no `snmp_*` and ktranslate logs show `recvfrom: connection refused` on UDP 161.
 
 **Check locally first** (do not assume OTLP/stack misconfig until SNMP works):
 
@@ -265,7 +265,7 @@ docker logs srl-local-telemetry-ktranslate_snmp_srl-1 --tail 20
 **Verify in the operator's stack** (after SNMP polls for ~1–2 min):
 
 ```promql
-count by (device_name) (kentik_snmp_CPU)
+count by (snmp_target) (snmp_CPU)
 count({__name__=~"kentik_snmp.*"})
 ```
 
@@ -358,8 +358,8 @@ Grafana **v2** dashboards (generation ≥ 2, `spec.layout.kind: TabsLayout`) sto
 gcx --context <stack> --agent dashboards get <uid> -o json > /tmp/dash.json
 
 # 2) Patch spec.elements[*].spec (queries, descriptions, etc.) — not top-level panels[]
-#    Example: interface bps — rate(kentik_snmp_ifHC*Octets[$__rate_interval])*8
-#             → (kentik_snmp_ifHC*Octets{...}) * 8 / 60  (ktranslate delta gauges, 60s poll)
+#    Example: interface bps is rate(ifHCInOctets{...}[$__rate_interval]) * 8 (cumulative counters after the Alloy alignment).
+#             The old (kentik_snmp_ifHC*Octets{...}) * 8 / 60 delta-gauge form no longer matches any series.
 
 # 3) Write back via v2 update
 gcx --context <stack> --agent dashboards update <uid> -f /tmp/dash.json
@@ -383,7 +383,7 @@ Committed agent references: ktranslate skills `docs/grafana-network-dashboard-de
 
 UID migration: v2 cannot rename `metadata.name` on PUT (400). Create new UID via POST **without** `deprecatedInternalID` or `resourceVersion`; delete legacy UID after UI check. See playbook § UID migration.
 
-**Legends / heights:** do not blank existing `legendFormat` (`{{if_interface_name}}`, `__auto`, etc.). Only fill empty legends when a panel has 2+ queries with missing formats. Trim oversized text panels (~10 grid units); bump charts below ~8 — avoid half-page whitespace and dashboard-level scroll on normal monitors.
+**Legends / heights:** do not blank existing `legendFormat` (`{{ifName}}`, `__auto`, etc.). Only fill empty legends when a panel has 2+ queries with missing formats. Trim oversized text panels (~10 grid units); bump charts below ~8 — avoid half-page whitespace and dashboard-level scroll on normal monitors.
 
 **Fleet helper (interface BPS on kentik SNMP):**
 
@@ -405,7 +405,7 @@ Reports: `local/.dash-payloads/bps-v2-patch-report-<context>.json`. Shared query
 3. UI spot-check: e.g. **04. Network Device Details** still shows all tabs (Interfaces, BGP, …), not one flattened page.
 4. Legends readable on multi-series panels; no accidental blank `legendFormat` overwrites.
 5. Panel heights: no half-page empty markdown; charts not cramped below ~8 grid units.
-6. For BPS panels: no remaining `rate(kentik_snmp_ifHCInOctets` / `ifHCOutOctets` in the manifest.
+6. For BPS panels: no remaining `kentik_snmp_*` names or `* 8 / 60` delta math in the manifest (interface bps is `rate(ifHC*Octets[$__rate_interval]) * 8`).
 7. **SQL expression panels:** run every `__expr__` chain through `/api/ds/query` (not just the PromQL), check variable scope including per-tab variables, and confirm each expression returns an empty table, not an error, when any one input is empty. Full checklist: [`.cursor/rules/dashboard-audit-sql-expressions.mdc`](.cursor/rules/dashboard-audit-sql-expressions.mdc).
 
 **If tabs were already flattened:** restore a pre-patch dashboard **version** in Grafana UI (Dashboard settings → Versions), then re-apply patches with the v2 path above.
@@ -468,14 +468,14 @@ Agents on Windows must use a WSL ext4 checkout — e.g. `wsl -e bash -lc 'cd ~/p
 4. **`state/devices-*.yaml` is mutable** (discovery writes device lists); never commit `config/` / `state/` / `groups/*.env`. UID 1000 must own `config/` and `state/`.
 5. **Syslog / SNMP traps:** pipe into `sr_cli` via `docker exec -i` (non-interactive); see `local/scripts/syslog-config.sh` and `snmp-trap-config.sh`. Both must use **mgmt** (`system logging network-instance mgmt`, trap-group `network-instance mgmt`) or packets never leave the box. **Default trap sink** is the SNMP poller (`ktranslate_snmp_srl-hq`, UDP `:1620`). With `LAB_ALLOY_SNMPTRAP=1` (or snmp-min), the trap-group is retargeted to Alloy `otelcol.receiver.snmptrap` on `:1620` — Loki `{service_name="alloy-snmptrap"}` after OTLP export. **Default syslog sink** is `ktranslate_syslog` `:1514`. With `LAB_ALLOY_SYSLOG=1` (or snmp-min), remote-server points at Alloy `otelcol.receiver.syslog` `:1514` (`protocol = "none"`) — Loki `{service_name="alloy-syslog"}`. Both stamp `device_name` from the SNMP catalog. One-shot: `make -C local emit-events`. Periodic: `make -C local events-loop` (synthetic traps ~3m, real flaps ~5m; `events-stop` / `events-status`).
 6. **Windows / WSL:** clone and run the lab **only** on WSL native ext4 (`~/…`), never `/mnt/c/…`. drvfs breaks ContainerLab postdeploy for SR Linux startup config. **Do not** run `clab deploy --reconfigure` unless the user explicitly asks — it SIGTERM-stops all lab containers (exit 143), which looks like a crash but is not OOM.
-7. **SNMP on mgmt:** fabric cfg + `enable-snmp-srl.sh` must set `network-instance mgmt` and `access-group ag1` + `community-entry ce1 community public`. Without both, SNMP/gNMI stay `oper-state down` and ktranslate gets `connection refused` on :161 — devices can look "up" while Grafana has no `kentik_snmp_*`. See playbook **SNMP diagnosis**.
+7. **SNMP on mgmt:** fabric cfg + `enable-snmp-srl.sh` must set `network-instance mgmt` and `access-group ag1` + `community-entry ce1 community public`. Without both, SNMP/gNMI stay `oper-state down` and ktranslate gets `connection refused` on :161 — devices can look "up" while Grafana has no `snmp_*`. See playbook **SNMP diagnosis**.
 8. **Recovery without redeploy:** `make -C local stabilize` — `docker start` stopped SRL nodes, apply fabric, NetBox sync, discover, softflowd/syslog/traps. Not a memory issue: SRL exits with code 143 (SIGTERM), `OOMKilled=false`.
 
 ### Metrics to expect in Grafana Cloud
 
 | Stream | PromQL / check |
 |--------|----------------|
-| SNMP | `count by (device_name) (kentik_snmp_CPU)` → spine1, leaf1, leaf2; `count({__name__=~"kentik_snmp.*"})` for volume. **Not** `kentik_snmp_DeviceMetrics`. ktranslate stamps **`tags_snmp_group`**. Alloy discovers one management subnet using live `sysName`; scrape relabeling stamps **`snmp_group`** as `hq` / `branch1` / `branch2` from the lab naming convention. The site label does not control identity or target selection. Filter dashboards with `snmp_group=~"$snmp_group"`. Deeper inventory (role, CMDB site) → NetBox, not a second Prometheus label. Discovery health is `discovery_snmp_*{job="alloy"}` (not `integrations/alloy`). |
+| SNMP | `count by (snmp_target) (snmp_CPU)` → spine1, leaf1, leaf2; `count({job_snmp="integrations/snmp"})` for volume. **Not** `kentik_snmp_DeviceMetrics`, and `kentik_snmp_*` only exists before Alloy renames it. ktranslate stamps `tags_snmp_group`, which Alloy renames to **`snmp_group`**. Alloy discovers one management subnet using live `sysName`; scrape relabeling stamps **`snmp_group`** as `hq` / `branch1` / `branch2` from the lab naming convention. The site label does not control identity or target selection. Filter dashboards with `snmp_group=~"$snmp_group"`. Deeper inventory (role, CMDB site) → NetBox, not a second Prometheus label. Discovery health is `discovery_snmp_*{job="alloy"}` (not `integrations/alloy`). |
 | NetFlow | `count(network_io_by_flow_bytes)`; throughput `sum(network_io_by_flow_bytes) * 8 / 60` — **not** `rate(network_io_by_flow[…])` |
 | Syslog | OTLP logs via ktranslate `--tee_logs` (`service_name` ≈ `ktranslate`, `tags.container_service=syslog`) |
 | Docker stdout | Alloy `loki.source.docker` → OTLP (`collector=docker`, `service_name` = container: `topology_exporter`, `spine1`, …). ktranslate containers skipped (already teed) |

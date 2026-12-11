@@ -8,18 +8,18 @@ Compared prior agent patches vs operator/Assistant edits on all five ktranslate 
 
 | Topic | Use | Do not use |
 |-------|-----|------------|
-| **Memory %** | `kentik_snmp_MemoryUtilization{$sel}` | Manual `MemoryUsed/MemoryAvailable` ratios |
-| **Interface bps** | `(kentik_snmp_ifHCInOctets{...}) * 8 / 60` | `rate(kentik_snmp_ifHC*Octets[...])` |
-| **Interface errors/s** | `(kentik_snmp_ifInErrors{...}) / 60` | `rate(kentik_snmp_if*Errors[...])` |
+| **Memory %** | `snmp_MemoryUtilization{$sel}` | Manual `MemoryUsed/MemoryAvailable` ratios |
+| **Interface bps** | `rate(ifHCInOctets{...}[$__rate_interval]) * 8` | `(kentik_snmp_ifHCInOctets{...}) * 8 / 60` (renamed and now cumulative) |
+| **Interface errors/s** | `rate(ifInErrors{...}[$__rate_interval])` | raw `ifInErrors` divided by anything |
 | **Flow bytes** | `max_over_time(network_io_by_flow_bytes[...])` | `rate(network_io_by_flow_bytes[...])` |
 | **Trap volume** | Loki `{service_name=~"ktranslate.*"} \| json \| eventType="KSnmpTrap"` | `\|= "KSnmpTrap"`, `\|= "trapdata"`, `rate(kentik_ktranslate_chf_kkc_snmp_traps[5m])` |
 | **Syslog volume** | Loki `{service_name=~"ktranslate.*"} \| json \| instrumentation_name="ktranslate-syslog"` (+ `severity` for breakdown) | `\|= "ktranslate-syslog"`, keyword regex on message |
 | **Internal collector logs** | Loki `{service_name=~"ktranslate.*"} != "{"` (plain-text `ktranslate/<component>` lines) | Mixing with `\| json` trap/syslog panels |
 | **CHF metrics** | Collector health / heartbeat only | Device telemetry or event volume |
 | **Fleet stats** | `count(...) OR vector(0)` | Bare `count(...)` → "No data" |
-| **Stale series** | `max by(device_name)(...)` on device drill-downs | Raw selectors when ghost `src_addr` series exist |
-| **SNMP inventory** | `count by (device_name) (kentik_snmp_CPU)` | `kentik_snmp_DeviceMetrics` (AWS path) |
-| **Device drill-down** | `/d/ktranslate-device-details?var-instance=${__data.fields.device_name}` | Legacy `magz6qw1` |
+| **Stale series** | `max by(snmp_target)(...)` on device drill-downs | Raw selectors when ghost `src_addr` series exist |
+| **SNMP inventory** | `count by (snmp_target) (snmp_CPU)` | `kentik_snmp_DeviceMetrics` (AWS path) |
+| **Device drill-down** | `/d/ktranslate-device-details?var-instance=${__data.fields.snmp_target}` | Legacy `magz6qw1` |
 
 ### Alloy SNMP composites (recording rules)
 
