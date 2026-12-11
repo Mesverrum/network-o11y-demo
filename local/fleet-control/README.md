@@ -83,6 +83,23 @@ pipelines. Every pipeline is round-tripped through the reconciler's own parser
 and port check before anything is sent. `plan` and `import` without `--apply`
 are dry runs. Token: `FLEET_TOKEN`, or `FLEET_TOKEN_FILE` plus `FLEET_TOKEN_KEY`.
 
+Trigger discovery from the management plane (no browser needed):
+
+    python local/fleet-control/fleet_ctl.py rescan srl-hq          # dry run
+    python local/fleet-control/fleet_ctl.py rescan srl-hq --apply  # bumps rescan_nonce
+
+The sidecar sees the new nonce within one poll (30s), runs `run-discovery.sh` for
+that site, reapplies, and reports `applied@r<rev>`. Verified 2026-12-11 on the
+colocated host: nonce 1 -> 2 gave `apply ... rescan: ["srl-hq"]` and devices
+`spine1`, `leaf1`, `leaf2` re-discovered. The Pages Sites view does the same bump.
+
+Change the engine images without touching sites (no nonce bump, unlike `import`):
+
+    python local/fleet-control/fleet_ctl.py engine --alloy grafana/alloy:v1.22.1          # dry run
+    python local/fleet-control/fleet_ctl.py engine --alloy grafana/alloy:v1.22.1 --apply
+
+The lab runs stock Alloy only. The Alloy network fork is retired (see `AGENTS.md`).
+
 Imported 2026-12-10 from the colocated host (repo HEAD `2103df2`): `ktrans_site_srl_hq`
 (3 IPs, 9997/1620), `ktrans_site_srl_branch1` (1 IP, 9999/1621),
 `ktrans_site_srl_branch2` (1 IP, 9993/1622), and the three default listeners.

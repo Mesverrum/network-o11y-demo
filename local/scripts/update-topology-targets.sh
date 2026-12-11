@@ -26,7 +26,7 @@ docker network inspect "$CLAB_NET" >/dev/null 2>&1 \
 
 declare -A IPS=()
 for node in "${SRL_NODES[@]}"; do
-  ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${CLAB_NET}\").IPAddress}}" "$node" 2>/dev/null || true)"
+  ip="$(bash "$(dirname "${BASH_SOURCE[0]}")/clab-node-ip.sh" "$node" "${CLAB_NET}" 2>/dev/null || true)"
   [[ -n "$ip" && "$ip" != "<no value>" ]] || die "could not resolve mgmt IP for ${node} on ${CLAB_NET}"
   info "${node} → ${ip}"
   IPS["$node"]="$ip"
@@ -68,14 +68,22 @@ def role(node: str) -> str:
 
 ips: dict[str, str] = {}
 for node in nodes:
-    out = subprocess.check_output(
-        [
-            "docker", "inspect",
-            "-f", f"{{{{(index .NetworkSettings.Networks \"{clab}\").IPAddress}}}}",
-            node,
-        ],
-        text=True,
-    ).strip()
+    out = ""
+    for name in (node, f"{node}-netns"):
+        try:
+            out = subprocess.check_output(
+                [
+                    "docker", "inspect",
+                    "-f", f"{{{{with index .NetworkSettings.Networks \"{clab}\"}}}}{{{{.IPAddress}}}}{{{{end}}}}",
+                    name,
+                ],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except subprocess.CalledProcessError:
+            continue
+        if out:
+            break
     ips[node] = out
 
 lines = [

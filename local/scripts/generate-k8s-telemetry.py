@@ -63,8 +63,9 @@ def load_local_env() -> None:
 
 
 def run_generate_groups() -> None:
-    subprocess.run(["bash", str(LOCAL / "scripts" / "generate-groups.sh")], cwd=LOCAL, check=True)
-    subprocess.run(["bash", str(LOCAL / "scripts" / "write-compose-host-env.sh")], cwd=LOCAL, check=True)
+    env = os.environ.copy()
+    subprocess.run(["bash", str(LOCAL / "scripts" / "generate-groups.sh")], cwd=LOCAL, env=env, check=True)
+    subprocess.run(["bash", str(LOCAL / "scripts" / "write-compose-host-env.sh")], cwd=LOCAL, env=env, check=True)
 
 
 def read_text(path: Path) -> str:
@@ -113,7 +114,7 @@ def load_alloy_image() -> str:
                 val = line.split("=", 1)[1].strip()
                 if val:
                     return val
-    return "grafana/alloy:latest"
+    return "grafana/alloy:v1.22.1"
 
 
 def write_manifest(name: str, body: str, dry_run: bool) -> None:
@@ -139,6 +140,8 @@ def yaml_block(text: str, indent: int = 4) -> str:
 def load_poller_configs() -> list[tuple[str, str]]:
     configs = sorted((LOCAL / "config").glob("poller-*.yaml"))
     if not configs:
+        if env_flag("ALLOW_EMPTY_GROUPS", "0"):
+            return []
         raise SystemExit("no poller configs — cp groups/srl-hq.env.sample groups/srl-hq.env && make generate")
     return [(p.stem.replace("poller-", ""), read_text(p)) for p in configs]
 
@@ -307,6 +310,7 @@ spec:
       containers:
         - name: ktranslate
           image: {KTRANSLATE_IMAGE}
+          imagePullPolicy: IfNotPresent
 {ktranslate_env(name, host)}
           args:
             - --format=otel
@@ -430,6 +434,7 @@ spec:
       containers:
         - name: ktranslate
           image: {KTRANSLATE_IMAGE}
+          imagePullPolicy: IfNotPresent
 {ktranslate_env(name, host)}
           args:
 {arg_lines}
@@ -487,13 +492,27 @@ def k8s_dnsmasq_conf(text: str) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def flow_dns_upstream(raw: str) -> str:
+    """dnsmasq needs a literal IP in server=. The Makefile seeds server=host.docker.internal
+    on a fresh checkout, which crash-loops the flow-dns pod until the first discovery runs
+    refresh-flow-dns.sh. Swap a hostname for FLOW_DNS_UPSTREAM when that is an IP, else park it."""
+    ip_re = r"\d{1,3}(?:\.\d{1,3}){3}"
+    m = re.search(r"^server=(\S+)", raw, re.M)
+    if m and not re.fullmatch(ip_re, m.group(1)):
+        up = os.environ.get("FLOW_DNS_UPSTREAM", "").strip()
+        if re.fullmatch(ip_re, up):
+            return f"server={up}\n"
+        return "# pending refresh-flow-dns\n"
+    return raw
+
+
 def flow_dns_manifest(host: str) -> str:
     dnsmasq = LOCAL / "dnsmasq"
     files = {
         "dnsmasq.conf": k8s_dnsmasq_conf(read_text(dnsmasq / "dnsmasq.conf")),
         # Written by refresh-flow-dns.sh from state/; absent on a fresh checkout.
         "hosts.generated.conf": read_optional(dnsmasq / "hosts.generated.conf", "# pending refresh-flow-dns\n"),
-        "upstream.conf": read_optional(dnsmasq / "upstream.conf", "# pending refresh-flow-dns\n"),
+        "upstream.conf": flow_dns_upstream(read_optional(dnsmasq / "upstream.conf", "# pending refresh-flow-dns\n")),
         "extra-hosts.conf": read_text(dnsmasq / "extra-hosts.conf"),
     }
     cm_data = ""
@@ -608,16 +627,11 @@ data:
         cwd=LOCAL,
         check=True,
     )
+    # Alloy is stock (OTLP receive/export, host telemetry). The network fork is retired:
+    # SNMP, traps, syslog and flow are ktranslate. The render scripts below default to
+    # comment-only output; they stay so an operator on a fork image can still opt in.
     snmp_env = os.environ.copy()
-    # k3s: hostPath local/alloy → /snmp-sd for targets/SD files.
-    # prometheus.exporter.snmp config_file stays /etc/alloy/snmp-network.yml (image).
-    snmp_env.setdefault("ALLOY_SNMP_TARGETS_DIR", "/snmp-sd")
     snmp_env.setdefault("COLLECTOR_RUNTIME", "k3s")
-    subprocess.run(
-        [sys.executable, str(LOCAL / "scripts" / "render-device-join.py")],
-        cwd=LOCAL,
-        check=False,
-    )
     subprocess.run(
         ["bash", str(LOCAL / "scripts" / "render-alloy-netflow.sh")],
         cwd=LOCAL,
@@ -735,12 +749,6 @@ data:
         args.dry_run,
     )
 
-    write_manifest("ktranslate-poller-configmaps.yaml", poller_configmaps(groups), args.dry_run)
-    write_manifest("ktranslate-snmp.yaml", snmp_deployments(groups, host, listener_ports), args.dry_run)
-    for item in listeners:
-        write_manifest(f"{item['name']}.yaml", listener_manifest(item, host), args.dry_run)
-    write_manifest("flow-dns.yaml", flow_dns_manifest(host), args.dry_run)
-
     resources = [
         "namespace.yaml",
         "lab-host-identity.yaml",
@@ -749,12 +757,16 @@ data:
         "flow-dns.yaml",
         "snmp-profiles-configmap.yaml",
         "catalog-configmap.yaml",
-        "ktranslate-poller-configmaps.yaml",
-        "ktranslate-snmp.yaml",
-        *[f"{item['name']}.yaml" for item in listeners],
-        "gnmic-configmap.yaml",
-        "gnmic.yaml",
     ]
+    if groups:
+        write_manifest("ktranslate-poller-configmaps.yaml", poller_configmaps(groups), args.dry_run)
+        write_manifest("ktranslate-snmp.yaml", snmp_deployments(groups, host, listener_ports), args.dry_run)
+        resources.extend(["ktranslate-poller-configmaps.yaml", "ktranslate-snmp.yaml"])
+    for item in listeners:
+        write_manifest(f"{item['name']}.yaml", listener_manifest(item, host), args.dry_run)
+    write_manifest("flow-dns.yaml", flow_dns_manifest(host), args.dry_run)
+    resources.extend([f"{item['name']}.yaml" for item in listeners])
+    resources.extend(["gnmic-configmap.yaml", "gnmic.yaml"])
     kust = "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n"
     kust += "\n".join(f"  - {r}" for r in resources)
     write_manifest("kustomization.yaml", kust, args.dry_run)

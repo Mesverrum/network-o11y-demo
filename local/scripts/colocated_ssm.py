@@ -142,6 +142,7 @@ def git_sync_commands(ref: str | None = None) -> list[str]:
         'git reset --hard --quiet "$TARGET"',
         "git clean -fdq -e 'local/clab-*/' -e '.kube/' -e 'local/.kube/'",
         "find local/scripts -name '*.sh' -exec chmod +x {} +",
+        "find local/fleet-control/sidecar -name '*.sh' -exec chmod +x {} + 2>/dev/null || true",
         "[ -f local/dnsmasq/hosts.generated.conf ] || COLLECTOR_RUNTIME=k3s bash local/scripts/refresh-flow-dns.sh",
         "changed=0",
         f"for u in {units}; do "

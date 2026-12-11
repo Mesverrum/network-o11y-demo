@@ -1,9 +1,12 @@
 import type { CSSProperties } from 'react';
 import {
   collectorMatchesPipeline,
+  computePortRegistry,
   formatAgo,
+  normalizeImage,
   type CollectorRecord,
   type EnginePolicy,
+  type ListenerSpec,
   type SiteSpec,
 } from '../fleetModel';
 
@@ -12,6 +15,7 @@ export type NavTab = 'overview' | 'sites' | 'engines' | 'devices' | 'flows' | 'h
 type Props = {
   collectors: CollectorRecord[];
   sites: SiteSpec[];
+  listeners: ListenerSpec[];
   engines: EnginePolicy[];
   deviceSeriesCount: number;
   onNavigate: (tab: NavTab, extra?: { site?: string; collector?: string }) => void;
@@ -50,17 +54,19 @@ function StatusDot({ tone, label }: { tone: 'good' | 'warn' | 'bad' | 'muted'; l
   );
 }
 
-export function OverviewView({ collectors, sites, engines, deviceSeriesCount, onNavigate }: Props) {
+export function OverviewView({ collectors, sites, listeners, engines, deviceSeriesCount, onNavigate }: Props) {
   const sidecars = collectors.filter((c) => c.isSidecar);
   const healthySidecars = sidecars.filter((c) => c.attributes.sidecar_status === 'ok');
   const activeSites = sites.filter((s) => s.enabled);
 
   const defaultEngine = engines.find((e) => e.ring === 'default');
-  const targetImage = defaultEngine?.ktranslateImage ?? 'kentik/ktranslate:v2';
+  const targetImage = normalizeImage(defaultEngine?.ktranslateImage ?? 'srl-local/ktranslate:oplog-fix');
   const compliantSidecars = sidecars.filter((c) => {
-    const active = (c.attributes.ktranslate_active_image ?? '').replace(/^staged:/, '');
+    const active = normalizeImage(c.attributes.ktranslate_active_image ?? '');
     return active === targetImage;
   });
+
+  const { conflicts: portConflicts } = computePortRegistry(sites, listeners);
 
   const missingCredPairs: Array<{ collector: string; site: string }> = [];
   for (const c of sidecars) {
@@ -98,11 +104,13 @@ export function OverviewView({ collectors, sites, engines, deviceSeriesCount, on
             {activeSites.length} <span style={{ fontSize: 15, color: 'var(--style-muted)' }}>/ {sites.length}</span>
           </div>
           <StatusDot
-            tone={missingCredPairs.length === 0 ? 'good' : 'bad'}
+            tone={portConflicts.length > 0 || missingCredPairs.length > 0 ? 'bad' : 'good'}
             label={
-              missingCredPairs.length === 0
-                ? 'All matched sites rendered with local credentials'
-                : `${missingCredPairs.length} site assignment(s) need credentials`
+              portConflicts.length > 0
+                ? `${portConflicts.length} port conflict(s) blocking apply`
+                : missingCredPairs.length === 0
+                  ? 'All matched sites valid with local credentials'
+                  : `${missingCredPairs.length} site assignment(s) need credentials`
             }
           />
         </div>
@@ -137,6 +145,41 @@ export function OverviewView({ collectors, sites, engines, deviceSeriesCount, on
           </button>
         </div>
       </div>
+
+      {portConflicts.length > 0 && (
+        <div
+          style={{
+            ...cardStyle,
+            borderLeft: '4px solid var(--style-bad)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 13 }}>Port registry conflicts detected (sidecars fail-closed)</div>
+            <div style={{ fontSize: 12, fontFamily: 'var(--style-font-mono)', color: 'var(--style-muted)', marginTop: 2 }}>
+              {portConflicts.join(' · ')}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('sites')}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 4,
+              border: '1px solid var(--style-line)',
+              background: 'transparent',
+              color: 'var(--style-ink)',
+              cursor: 'pointer',
+              fontSize: 12,
+            }}
+          >
+            Resolve Ports
+          </button>
+        </div>
+      )}
 
       {missingCredPairs.length > 0 && (
         <div
@@ -207,6 +250,7 @@ export function OverviewView({ collectors, sites, engines, deviceSeriesCount, on
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--style-line)', color: 'var(--style-muted)' }}>
                   <th style={{ padding: '7px 6px' }}>Site</th>
                   <th style={{ padding: '7px 6px' }}>Target CIDRs</th>
+                  <th style={{ padding: '7px 6px' }}>Ports</th>
                   <th style={{ padding: '7px 6px' }}>Rev</th>
                   {sidecars.map((c) => (
                     <th key={c.id} style={{ padding: '7px 6px', fontFamily: 'var(--style-font-mono)' }}>
@@ -239,6 +283,9 @@ export function OverviewView({ collectors, sites, engines, deviceSeriesCount, on
                       )}
                     </td>
                     <td style={{ padding: '8px 6px', fontFamily: 'var(--style-font-mono)' }}>{s.cidrs.join(', ')}</td>
+                    <td style={{ padding: '8px 6px', fontFamily: 'var(--style-font-mono)', fontSize: 11.5 }}>
+                      {s.metalistenPort}/{s.trapPort}
+                    </td>
                     <td style={{ padding: '8px 6px', fontFamily: 'var(--style-font-mono)' }}>r{s.revision}</td>
                     {sidecars.map((c) => {
                       if (!s.enabled) {
@@ -257,7 +304,10 @@ export function OverviewView({ collectors, sites, engines, deviceSeriesCount, on
                         );
                       }
                       const reported = c.sitesMap[s.name] ?? 'pending next poll';
-                      const ok = reported === `rendered@r${s.revision}`;
+                      const ok =
+                        reported === `rendered@r${s.revision}` ||
+                        reported === `applied@r${s.revision}` ||
+                        reported === `discovered@r${s.revision}`;
                       const bad = reported.includes('missing') || reported.includes('invalid');
                       return (
                         <td key={c.id} style={{ padding: '8px 6px', fontFamily: 'var(--style-font-mono)' }}>
@@ -292,7 +342,7 @@ export function OverviewView({ collectors, sites, engines, deviceSeriesCount, on
               >
                 <strong>+ Add Site / NetScan Group</strong>
                 <div style={{ fontSize: 11.5, color: 'var(--style-muted)' }}>
-                  Define CIDRs, exclusions, listeners, and assign polling engines
+                  Define CIDRs, ports, exclusions, and assign polling engines
                 </div>
               </button>
 

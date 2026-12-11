@@ -21,24 +21,35 @@ _reload_k3s_collectors() {
     return 1
   fi
   bash "${REPO_ROOT}/scripts/refresh-flow-dns.sh"
-  local dep restarted=0
+  local dep reps restarted=()
   while IFS= read -r dep; do
+    [[ -n "${dep}" ]] || continue
     if kubectl -n network-lab get deployment "${dep}" >/dev/null 2>&1; then
-      kubectl -n network-lab rollout restart "deployment/${dep}"
-      restarted=1
+      reps="$(kubectl -n network-lab get deployment "${dep}" -o jsonpath='{.spec.replicas}' 2>/dev/null || echo 1)"
+      if [[ "${reps:-0}" -gt 0 ]]; then
+        kubectl -n network-lab rollout restart "deployment/${dep}"
+        restarted+=("${dep}")
+      fi
     fi
-  done < <(k8s_snmp_deployment_names "${REPO_ROOT}")
-  for dep in ktranslate-flow ktranslate-sflow ktranslate-syslog; do
+  done < <(k8s_snmp_deployment_names "${REPO_ROOT}" 2>/dev/null || true)
+  while IFS= read -r dep; do
+    [[ -n "${dep}" ]] || continue
     if kubectl -n network-lab get deployment "${dep}" >/dev/null 2>&1; then
-      kubectl -n network-lab rollout restart "deployment/${dep}"
-      restarted=1
+      reps="$(kubectl -n network-lab get deployment "${dep}" -o jsonpath='{.spec.replicas}' 2>/dev/null || echo 1)"
+      if [[ "${reps:-0}" -gt 0 ]]; then
+        kubectl -n network-lab rollout restart "deployment/${dep}"
+        restarted+=("${dep}")
+      fi
     fi
-  done
-  if [[ "${restarted}" -eq 0 ]]; then
-    echo "no ktranslate deployments in network-lab; reload skipped" >&2
-    return 1
+  done < <(ktranslate_listener_names "${REPO_ROOT}")
+  if [[ ${#restarted[@]} -eq 0 ]]; then
+    echo "no active ktranslate deployments in network-lab; reload skipped"
+    return 0
   fi
-  echo "restarted ktranslate-golden deployments in network-lab"
+  for dep in "${restarted[@]}"; do
+    kubectl -n network-lab rollout status "deployment/${dep}" --timeout=180s
+  done
+  echo "restarted ktranslate-golden deployments in network-lab: ${restarted[*]}"
   return 0
 }
 

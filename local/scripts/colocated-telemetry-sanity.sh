@@ -9,7 +9,16 @@ source "${ROOT}/scripts/fabric-nodes.sh"
 source "${ROOT}/scripts/snmp-group-utils.sh"
 
 export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
-MIN_DEVICES="${COLOCATED_MIN_SRL_DEVICES:-${#SRL_NODES[@]}}"
+
+has_groups=0
+if snmp_group_env_files "${ROOT}" >/dev/null 2>&1; then
+  has_groups=1
+fi
+if [[ "${SIDECAR_MANAGED:-1}" == "1" && "${has_groups}" -eq 0 && "${COLOCATED_REQUIRE_DISCOVERED_ON_BOOT:-0}" != "1" ]]; then
+  MIN_DEVICES="${COLOCATED_MIN_SRL_DEVICES:-0}"
+else
+  MIN_DEVICES="${COLOCATED_MIN_SRL_DEVICES:-${#SRL_NODES[@]}}"
+fi
 
 die()  { echo "ERROR: [telemetry-sanity] $*" >&2; exit 1; }
 info() { echo "==> [telemetry-sanity] $*"; }
@@ -22,13 +31,21 @@ case "${LAB_KTRANSLATE:-1}" in
 esac
 if [[ "${kt_on}" == "1" ]]; then
   while IFS= read -r dep; do
+    [[ -n "${dep}" ]] || continue
     kubectl -n network-lab rollout status "deployment/${dep}" --timeout=180s \
       || die "deployment/${dep} not ready"
-  done < <(k8s_snmp_deployment_names "${ROOT}")
-  for dep in ktranslate-flow ktranslate-sflow ktranslate-syslog gnmic; do
-    kubectl -n network-lab rollout status "deployment/${dep}" --timeout=180s \
-      || die "deployment/${dep} not ready"
-  done
+  done < <(k8s_snmp_deployment_names "${ROOT}" 2>/dev/null || true)
+  while IFS= read -r dep; do
+    [[ -n "${dep}" ]] || continue
+    if kubectl -n network-lab get deployment "${dep}" >/dev/null 2>&1; then
+      kubectl -n network-lab rollout status "deployment/${dep}" --timeout=180s \
+        || die "deployment/${dep} not ready"
+    fi
+  done < <(ktranslate_listener_names "${ROOT}")
+  if kubectl -n network-lab get deployment gnmic >/dev/null 2>&1; then
+    kubectl -n network-lab rollout status deployment/gnmic --timeout=180s \
+      || die "deployment/gnmic not ready"
+  fi
   bash "${ROOT}/scripts/verify-ktranslate-service-names.sh" \
     || die "ktranslate OTEL_SERVICE_NAME verification failed"
 else

@@ -281,6 +281,94 @@ def cmd_export(args):
     return 0
 
 
+def cmd_rescan(args):
+    """Bump rescan_nonce on one site pipeline. The sidecar re-runs discovery for that site.
+
+    Reads the live pipeline from Fleet and changes only rescan_nonce, so targets, ports and
+    revision are untouched. Dry run unless --apply.
+    """
+    if not SITE_RE.match(args.site):
+        raise SystemExit(f"site {args.site!r} is not a DNS label")
+    name = "ktrans_site_" + args.site.replace("-", "_")
+    token = load_token()
+    status, body = call(token, "ListPipelines", {})
+    if status != 200:
+        print(f"ListPipelines HTTP {status}: {body}")
+        return 1
+    target = next((p for p in body.get("pipelines", []) if p.get("name") == name), None)
+    if target is None:
+        raise SystemExit(f"no pipeline named {name} on {FLEET_BASE}")
+    contents = target.get("contents", "")
+    m = re.search(r"rescan_nonce:\s*(\d+)", contents)
+    if not m:
+        raise SystemExit(f"{name} has no rescan_nonce; refusing to guess")
+    cur = int(m.group(1))
+    new_contents = re.sub(r"rescan_nonce:\s*\d+", f"rescan_nonce: {cur + 1}", contents, count=1)
+    print(f"{name}: rescan_nonce {cur} -> {cur + 1}")
+    if not args.apply:
+        print("dry run (pass --apply to write)")
+        return 0
+    payload = {"pipeline": {
+        "name": name,
+        "contents": new_contents,
+        "matchers": target.get("matchers", []),
+        "enabled": target.get("enabled", True),
+        "config_type": target.get("configType") or target.get("config_type") or "CONFIG_TYPE_ALLOY",
+    }}
+    status, body = call(token, "UpsertPipeline", payload)
+    print(f"UpsertPipeline {name}: HTTP {status}" + ("" if status == 200 else f" {body}"))
+    return 0 if status == 200 else 1
+
+
+def cmd_engine(args):
+    """Change the image(s) in ktrans_engine_default and nothing else (no nonce bump).
+
+    Unlike `import`, this leaves site pipelines and their rescan_nonce alone. Dry run
+    unless --apply.
+    """
+    if not (args.alloy or args.ktranslate):
+        raise SystemExit("pass --alloy and/or --ktranslate")
+    name = "ktrans_engine_default"
+    token = load_token()
+    status, body = call(token, "ListPipelines", {})
+    if status != 200:
+        print(f"ListPipelines HTTP {status}: {body}")
+        return 1
+    target = next((p for p in body.get("pipelines", []) if p.get("name") == name), None)
+    if target is None:
+        raise SystemExit(f"no pipeline named {name} on {FLEET_BASE}")
+    contents = target.get("contents", "")
+    new_contents = contents
+    for key, val in (("alloy_image", args.alloy), ("ktranslate_image", args.ktranslate)):
+        if not val:
+            continue
+        # The engine body is a YAML flow mapping: values end at a comma or closing brace.
+        pat = rf"{key}:\s*('[^']*'|\"[^\"]*\"|[^,}}\s]+)"
+        m_old = re.search(pat, new_contents)
+        if not m_old:
+            raise SystemExit(f"{name} has no {key}; refusing to guess")
+        if not re.fullmatch(r"[A-Za-z0-9._/:@-]+", val):
+            raise SystemExit(f"{key} value {val!r} has characters outside an image reference")
+        print(f"{name}: {key} {m_old.group(1)} -> {val}")
+        new_contents = re.sub(pat, lambda _m, k=key, v=val: f"{k}: '{v}'", new_contents, count=1)
+    if new_contents == contents:
+        print("no change")
+        return 0
+    if not args.apply:
+        print("dry run (pass --apply to write)")
+        return 0
+    payload = {"pipeline": {
+        "name": name,
+        "contents": new_contents,
+        "matchers": target.get("matchers", []),
+        "enabled": target.get("enabled", True),
+        "config_type": target.get("configType") or target.get("config_type") or "CONFIG_TYPE_ALLOY",
+    }}
+    status, body = call(token, "UpsertPipeline", payload)
+    print(f"UpsertPipeline {name}: HTTP {status}" + ("" if status == 200 else f" {body}"))
+    return 0 if status == 200 else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -296,8 +384,16 @@ def main(argv=None):
     sub.add_parser("list")
     ex = sub.add_parser("export-sites", help="write sites.json and listeners.json from Fleet state")
     ex.add_argument("--out-dir", required=True)
+    rs = sub.add_parser("rescan", help="bump a site's rescan_nonce so the sidecar reruns discovery")
+    rs.add_argument("site", help="site id, e.g. srl-hq")
+    rs.add_argument("--apply", action="store_true", help="write to Fleet (default: dry run)")
+    en = sub.add_parser("engine", help="change image(s) in ktrans_engine_default only")
+    en.add_argument("--alloy", default="", help="alloy image, e.g. grafana/alloy:v1.22.1")
+    en.add_argument("--ktranslate", default="", help="ktranslate image")
+    en.add_argument("--apply", action="store_true", help="write to Fleet (default: dry run)")
     args = ap.parse_args(argv)
-    handlers = {"plan": cmd_plan, "import": cmd_import, "list": cmd_list, "export-sites": cmd_export}
+    handlers = {"plan": cmd_plan, "import": cmd_import, "list": cmd_list,
+                "export-sites": cmd_export, "rescan": cmd_rescan, "engine": cmd_engine}
     return handlers[args.cmd](args)
 
 

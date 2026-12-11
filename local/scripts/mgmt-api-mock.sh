@@ -34,7 +34,7 @@ resolve_devices() {
   local n ip
   for n in "${nodes[@]}"; do
     docker inspect "$n" >/dev/null 2>&1 || die "container ${n} not found — is the lab up?"
-    ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${CLAB_NET}\").IPAddress}}" "$n" 2>/dev/null || true)"
+    ip="$(bash "$(dirname "${BASH_SOURCE[0]}")/clab-node-ip.sh" "$n" "${CLAB_NET}" 2>/dev/null || true)"
     [[ -n "$ip" && "$ip" != "<no value>" ]] || die "no mgmt IP for ${n} on network ${CLAB_NET}"
     parts+=("${n}=${ip}")
   done

@@ -9,10 +9,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=snmp-group-utils.sh
+source "${ROOT}/scripts/snmp-group-utils.sh"
 CLAB_NET="${CLAB_NETWORK:-clab}"
 PKT_SFLOW_PORT="${ORB_PKTVISOR_SFLOW_PORT:-16343}"
 # Space-separated list; default spine only.
 SFLOW_DEVICES="${SFLOW_DEVICES:-spine1}"
+KT_SFLOW_PORT="$(ktranslate_listener_port "${ROOT}" sflow 6343)"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
@@ -36,7 +39,7 @@ alloy_ip="$(bash "${ROOT}/scripts/collector-clab-ip.sh" alloy 2>/dev/null || tru
 
 if [[ "${kt_sflow}" == "1" ]]; then
   sflow_ip="${kt_ip}"
-  SFLOW_PORT="${SFLOW_PORT:-6343}"
+  SFLOW_PORT="${SFLOW_PORT:-${KT_SFLOW_PORT}}"
   info "sFlow collector 1: ktranslate ${sflow_ip}:${SFLOW_PORT}/udp"
 elif [[ "${alloy_sflow}" == "1" ]]; then
   sflow_ip="${alloy_ip}"
@@ -78,7 +81,7 @@ fi
 
 for d in ${SFLOW_DEVICES}; do
   docker inspect "$d" >/dev/null 2>&1 || die "container ${d} not found"
-  src_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${CLAB_NET}\").IPAddress}}" "$d" 2>/dev/null || true)"
+  src_ip="$(bash "${ROOT}/scripts/clab-node-ip.sh" "$d" "${CLAB_NET}" 2>/dev/null || true)"
   [[ -n "$src_ip" && "$src_ip" != "<no value>" ]] || die "could not resolve mgmt IP for ${d} on ${CLAB_NET}"
 
   info "Configuring sFlow on ${d} (source ${src_ip})..."

@@ -11,10 +11,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "${ROOT}/scripts/lab-path.sh" 2>/dev/null || true
 # shellcheck source=fabric-nodes.sh
 source "${ROOT}/scripts/fabric-nodes.sh"
+# shellcheck source=snmp-group-utils.sh
+source "${ROOT}/scripts/snmp-group-utils.sh"
 
 CLAB_NET="${CLAB_NETWORK:-clab}"
 CLIENTS=("${CLIENT_NODES[@]}")
 NF_PORT="${ORB_PKTVISOR_NETFLOW_PORT:-19995}"
+KT_NF_PORT="$(ktranslate_listener_port "${ROOT}" netflow 9995)"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
@@ -38,8 +41,8 @@ case "${LAB_KTRANSLATE:-1}" in
 esac
 DESTS=()
 if [[ "${kt_flow}" == "1" ]]; then
-  DESTS+=("${kt_ip}:9995")
-  info "NetFlow collector: ${kt_ip}:9995"
+  DESTS+=("${kt_ip}:${KT_NF_PORT}")
+  info "NetFlow collector: ${kt_ip}:${KT_NF_PORT}"
 else
   info "ktranslate NetFlow dest skipped (LAB_KTRANSLATE=0)"
 fi

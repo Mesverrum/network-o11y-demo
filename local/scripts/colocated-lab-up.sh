@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bring up colocated ContainerLab + k3s ktranslate-golden in AWS.
+# Bring up colocated ContainerLab + k3s ktranslate-golden + Fleet sidecar in AWS.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -48,12 +48,20 @@ if [[ -f "$ENV_FILE" ]]; then
     echo "ERROR: set all of GC_OTLP_URL_2, GC_OTLP_ACCOUNT_2, GC_OTLP_KEY_2 (or none)" >&2
     exit 1
   fi
-  if [[ -n "${LAB_TESTER_ID:-}" ]]; then
-    TF_EXTRA+=(-var="lab_tester_id=${LAB_TESTER_ID}")
-  fi
-  if [[ -n "${KTRANS_HOST:-}" ]]; then
-    TF_EXTRA+=(-var="ktrans_host=${KTRANS_HOST}")
-  fi
+  [[ -n "${LAB_TESTER_ID:-}" ]]         && TF_EXTRA+=(-var="lab_tester_id=${LAB_TESTER_ID}")
+  [[ -n "${KTRANS_HOST:-}" ]]           && TF_EXTRA+=(-var="ktrans_host=${KTRANS_HOST}")
+  [[ -n "${KTRANSLATE_IMAGE:-}" ]]      && TF_EXTRA+=(-var="ktranslate_image=${KTRANSLATE_IMAGE}")
+  [[ -n "${ALLOY_IMAGE:-}" ]]           && TF_EXTRA+=(-var="alloy_image=${ALLOY_IMAGE}")
+  [[ -n "${ECR_ALLOY_IMAGE:-}" ]]       && TF_EXTRA+=(-var="ecr_alloy_image=${ECR_ALLOY_IMAGE}")
+  [[ -n "${FLEET_BASE:-}" ]]            && TF_EXTRA+=(-var="fleet_base=${FLEET_BASE}")
+  [[ -n "${FLEET_INSTANCE_ID:-}" ]]     && TF_EXTRA+=(-var="fleet_instance_id=${FLEET_INSTANCE_ID}")
+  [[ -n "${FM_TOKEN_PARAM:-}" ]]        && TF_EXTRA+=(-var="fm_token_param=${FM_TOKEN_PARAM}")
+  [[ -n "${SIDECAR_COLLECTOR_ID:-}" ]]  && TF_EXTRA+=(-var="sidecar_collector_id=${SIDECAR_COLLECTOR_ID}")
+  [[ -n "${SIDECAR_COLLECTOR_NAME:-}" ]] && TF_EXTRA+=(-var="sidecar_collector_name=${SIDECAR_COLLECTOR_NAME}")
+  [[ -n "${SIDECAR_ATTRIBUTES:-}" ]]    && TF_EXTRA+=(-var="sidecar_attributes=${SIDECAR_ATTRIBUTES}")
+  [[ -n "${SIDECAR_MANAGED:-}" ]]       && TF_EXTRA+=(-var="sidecar_managed=${SIDECAR_MANAGED}")
+  _fm_tok="${SIDECAR_FM_TOKEN:-}"
+  [[ -n "${_fm_tok}" ]] && TF_EXTRA+=(-var="fm_token=${_fm_tok}")
 else
   echo "ERROR: missing local/.env" >&2
   exit 1
@@ -73,6 +81,6 @@ echo "Private IP: $(bash "$TF" "$LAB" output -raw private_ip 2>/dev/null || echo
 echo ""
 echo "Bootstrap (~15 min). Monitor:"
 echo "  $(bash "$TF" "$LAB" output -raw ssm_connect_command 2>/dev/null || echo 'aws ssm start-session --target <id>')"
-echo "  sudo journalctl -u network-o11y-telemetry -f"
+echo "  sudo journalctl -u network-o11y-telemetry -u ktrans-sidecar -f"
 echo ""
 bash "$TF" "$LAB" output -raw grafana_checks 2>/dev/null || true

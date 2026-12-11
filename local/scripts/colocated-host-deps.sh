@@ -14,7 +14,12 @@ log "installing base packages (dnf)"
 # AL2023 ships curl-minimal; full curl package conflicts — do not install curl.
 $SUDO dnf install -y \
   docker git make gettext tar gzip which rsync \
-  python3 python3-pip jq iproute procps-ng
+  python3 python3-pip python3-pyyaml net-snmp-utils jq iproute procps-ng
+
+if ! command -v aws >/dev/null 2>&1; then
+  log "installing awscli"
+  $SUDO dnf install -y awscli-2 2>/dev/null || $SUDO dnf install -y awscli 2>/dev/null || true
+fi
 
 log "enabling docker"
 $SUDO systemctl enable --now docker

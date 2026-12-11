@@ -126,18 +126,23 @@ if docker_net and docker_nodes:
     import subprocess
 
     for node in docker_nodes.split():
-        try:
-            out = subprocess.check_output(
-                [
-                    "docker", "inspect",
-                    "-f", f"{{{{(index .NetworkSettings.Networks \"{docker_net}\").IPAddress}}}}",
-                    node,
-                ],
-                stderr=subprocess.DEVNULL,
-                text=True,
-            ).strip()
-        except subprocess.CalledProcessError:
-            continue
+        out = ""
+        # newer containerlab keeps the SR Linux clab address on <node>-netns
+        for cname in (node, f"{node}-netns"):
+            try:
+                out = subprocess.check_output(
+                    [
+                        "docker", "inspect",
+                        "-f", f"{{{{with index .NetworkSettings.Networks \"{docker_net}\"}}}}{{{{.IPAddress}}}}{{{{end}}}}",
+                        cname,
+                    ],
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                ).strip()
+            except subprocess.CalledProcessError:
+                continue
+            if out and out != "<no value>":
+                break
         if out and out != "<no value>":
             add(node, out, f"docker/{docker_net}")
 

@@ -21,7 +21,7 @@ docker network inspect "$CLAB_NET" >/dev/null 2>&1 \
 
 mgmt_ip_for_node() {
   local n="$1"
-  docker inspect -f "{{(index .NetworkSettings.Networks \"${CLAB_NET}\").IPAddress}}" "$n" 2>/dev/null || true
+  bash "$(dirname "${BASH_SOURCE[0]}")/clab-node-ip.sh" "$n" "${CLAB_NET}" 2>/dev/null || true
 }
 
 per_device_targets_all() {

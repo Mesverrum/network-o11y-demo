@@ -41,7 +41,7 @@ export function EnginesView({ collectors, engines, selectedCollector, onSelectCo
   const [ring, setRing] = useState<'default' | 'canary'>('default');
   const currentPolicy = engines.find((e) => e.ring === ring);
 
-  const [ktransImage, setKtransImage] = useState(currentPolicy?.ktranslateImage ?? 'kentik/ktranslate:v2');
+  const [ktransImage, setKtransImage] = useState(currentPolicy?.ktranslateImage ?? 'srl-local/ktranslate:oplog-fix');
   const [alloyImage, setAlloyImage] = useState(currentPolicy?.alloyImage ?? 'grafana/alloy:v1.22.1');
   const [maintenanceMode, setMaintenanceMode] = useState(currentPolicy?.maintenanceMode ?? false);
   const [notes, setNotes] = useState(currentPolicy?.notes ?? 'General release channel for ktranslate polling engines');

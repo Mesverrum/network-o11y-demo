@@ -80,13 +80,13 @@ class Base(unittest.TestCase):
             setattr(R, k, v)
         self.tmp.cleanup()
 
-    def cycle(self, sites=None, listeners=None, prev=None, backend=None, **kw):
+    def cycle(self, sites=None, listeners=None, engine=None, prev=None, backend=None):
         if backend:
             R.APPLY_BACKEND = backend
         return R.reconcile_cycle(
             LIVE_SITES if sites is None else sites,
             LIVE_LISTENERS if listeners is None else listeners,
-            {}, self.active, prev)
+            {} if engine is None else engine, self.active, prev)
 
 
 class SiteNames(Base):
@@ -210,6 +210,24 @@ class Apply(Base):
         self.assertIn("TARGETS", status["drift"]["srl-hq"]["changed_keys"])
         self.assertIsNotNone(applied)
 
+    def test_same_dir_live_and_groups_cold_start_detects_missing_before_write(self):
+        # Production sidecar.env sets LIVE_GROUPS_DIR == GROUPS_DIR and LIVE_LISTENERS_JSON == LISTENERS_JSON.
+        # On a fresh host neither groups nor listeners exist yet; reconciler must detect drift BEFORE writing them.
+        R.LIVE_GROUPS_DIR = R.GROUPS_DIR
+        R.LIVE_LISTENERS_JSON = R.LISTENERS_JSON
+        R.K3S_APPLY_SCRIPT = str(HERE / "apply-k3s.sh")
+        status, applied = self.cycle(backend="k3s")
+        self.assertEqual(len(self.ran), 1)
+        extra = self.ran[0][1]
+        self.assertEqual(sorted(extra["CHANGED_GROUPS"].split(",")), ["srl-branch1", "srl-branch2", "srl-hq"])
+        self.assertEqual(extra["LISTENER_CHANGED"], "1")
+        self.assertIsNotNone(applied)
+        # Second cycle with baseline does NOT re-apply.
+        self.ran.clear()
+        status2, applied2 = self.cycle(backend="k3s", prev=applied)
+        self.assertEqual(self.ran, [])
+        self.assertEqual(status2["status"], "ok")
+
     def test_rescan_nonce_bump_triggers_rescan(self):
         R.K3S_APPLY_SCRIPT = str(HERE / "apply-k3s.sh")
         _, applied = self.cycle(backend="k3s")
@@ -236,8 +254,24 @@ class Apply(Base):
         self.assertEqual(status2["hold"], "apply_failed_awaiting_change")
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+class ImagesAndPermissions(Base):
+    def test_docker_io_prefix_normalized_and_quay_allowed(self):
+        self.active["ktrans"] = "docker.io/srl-local/ktranslate:oplog-fix"
+        eng = {"ring": "default", "ktranslate_image": "srl-local/ktranslate:oplog-fix", "alloy_image": "grafana/alloy:v1.22.1"}
+        status, _ = self.cycle(engine=eng)
+        self.assertEqual(status["engine"]["policy_status"], "ok")
+        self.assertEqual(self.ran, [])
+        self.assertIsNone(R.validate_image("quay.io/kentik/ktranslate:latest"))
+        self.assertEqual(R.compact_sites_status(status["sites"], applied_live=True),
+                         "srl-branch1:applied@r1,srl-branch2:applied@r1,srl-hq:applied@r1")
+
+    def test_secrets_written_when_changed_only(self):
+        self.cycle()
+        hq = self.groups / "srl-hq.env"
+        self.assertTrue(hq.exists())
+        if os.name != "nt":
+            self.assertEqual(os.stat(hq).st_mode & 0o777, 0o600)
+        self.assertFalse(R.write_if_changed(str(hq), hq.read_text(encoding="utf-8"), mode=0o600))
 
 
 class RenderBare(Base):
@@ -265,3 +299,7 @@ class RenderBare(Base):
 
     def test_plain_community_still_renders(self):
         self.assertEqual(R.unsafe_values({"SNMP_V2_COMMUNITY": "public", "TARGETS": "172.20.20.0/24,172.20.20.0/24"}), [])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
