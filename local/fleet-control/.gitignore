@@ -1,0 +1,10 @@
+pages/packages/
+pages/node_modules/
+pages/.gcx-page.json
+pages/.agents/
+pages/AGENTS.md
+pages/page.json
+pages/pnpm-lock.yaml
+sidecar/.env.fm
+sidecar/state/
+sidecar/local-secrets/

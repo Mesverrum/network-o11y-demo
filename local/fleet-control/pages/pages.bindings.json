@@ -1,0 +1,109 @@
+{
+  "collectors": {
+    "title": "Enrolled Fleet Management collectors, heartbeat timestamps, and sidecar status attributes",
+    "datasourceUid": "fleet-api",
+    "query": {
+      "type": "json",
+      "source": "url",
+      "format": "table",
+      "parser": "backend",
+      "url": "https://fleet-management-prod-014.grafana.net/collector.v1.CollectorService/ListCollectors",
+      "url_options": {
+        "method": "POST",
+        "body_type": "raw",
+        "body_content_type": "application/json",
+        "data": "{}"
+      },
+      "root_selector": "collectors",
+      "columns": [
+        { "selector": "id", "text": "id", "type": "string" },
+        { "selector": "name", "text": "name", "type": "string" },
+        { "selector": "enabled", "text": "enabled", "type": "boolean" },
+        { "selector": "updatedAt", "text": "updatedAt", "type": "string" },
+        { "selector": "attributes", "text": "attributes", "type": "string" }
+      ]
+    }
+  },
+  "pipelines": {
+    "title": "Fleet Management configuration pipelines, matchers, and desired state blocks",
+    "datasourceUid": "fleet-api",
+    "query": {
+      "type": "json",
+      "source": "url",
+      "format": "table",
+      "parser": "backend",
+      "url": "https://fleet-management-prod-014.grafana.net/pipeline.v1.PipelineService/ListPipelines",
+      "url_options": {
+        "method": "POST",
+        "body_type": "raw",
+        "body_content_type": "application/json",
+        "data": "{}"
+      },
+      "root_selector": "pipelines",
+      "columns": [
+        { "selector": "id", "text": "id", "type": "string" },
+        { "selector": "name", "text": "name", "type": "string" },
+        { "selector": "enabled", "text": "enabled", "type": "boolean" },
+        { "selector": "configType", "text": "configType", "type": "string" },
+        { "selector": "updatedAt", "text": "updatedAt", "type": "string" },
+        { "selector": "matchers", "text": "matchers", "type": "string" },
+        { "selector": "contents", "text": "contents", "type": "string" }
+      ]
+    }
+  },
+  "snmp_devices": {
+    "title": "SNMP devices reporting up by site and target",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "max by (snmp_target, snmp_group) (up{job_snmp=\"integrations/snmp\"}) or count by (device_name, tags_snmp_group) (kentik_snmp_CPU)",
+      "instant": true
+    }
+  },
+  "snmp_cpu": {
+    "title": "Device CPU utilization over time",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "avg by (snmp_target, snmp_group) (snmp_CPU) or avg by (device_name, tags_snmp_group) (kentik_snmp_CPU)",
+      "range": true
+    }
+  },
+  "snmp_mem": {
+    "title": "Device memory utilization over time",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "avg by (snmp_target, snmp_group) (snmp_MemoryUtilization) or avg by (device_name, tags_snmp_group) (kentik_snmp_MemoryUtilization)",
+      "range": true
+    }
+  },
+  "iface_bps": {
+    "title": "Top interface throughput in bits per second",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "topk(10, rate(ifHCInOctets[$__rate_interval]) * 8) or topk(10, (kentik_snmp_ifHCInOctets) * 8 / 60)",
+      "range": true
+    }
+  },
+  "flow_bps": {
+    "title": "Network flow throughput in bits per second",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "topk(10, max_over_time(network_io_by_flow_bytes[$__interval]) * 8 / 60) or topk(10, rate(alloy_network_io_by_flow_bytes[$__rate_interval]) * 8)",
+      "range": true
+    }
+  },
+  "chf_health": {
+    "title": "Collector SNMP poll activity and Fleet remote config load state",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "sum by (collector_id) (remotecfg_last_load_successful) or sum by (service_name) (kentik_ktranslate_chf_kkc_interface_SnmpPollCount)",
+      "range": true
+    }
+  },
+  "net_events": {
+    "title": "Recent SNMP trap and syslog events from ktranslate and Alloy",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "{service_name=~\"ktranslate.*|alloy-snmptrap|alloy-syslog\"}"
+    }
+  }
+}
