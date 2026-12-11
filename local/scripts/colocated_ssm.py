@@ -134,7 +134,8 @@ def git_sync_commands(ref: str | None = None) -> list[str]:
         f"cd {REMOTE_ROOT}",
         "git config core.autocrlf false",
         "git config core.fileMode false",
-        "git fetch --prune --quiet origin",
+        # Explicit refspec: the bootstrap clone may be single-branch (main only).
+        "git fetch --prune --quiet origin '+refs/heads/*:refs/remotes/origin/*'",
         f"REF='{ref}'",
         'if git rev-parse --verify --quiet "origin/$REF" >/dev/null; then TARGET="origin/$REF"; else TARGET="$REF"; fi',
         'git reset --hard --quiet "$TARGET"',
