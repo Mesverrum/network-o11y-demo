@@ -118,9 +118,35 @@ Host findings that block an apply:
   built-in defaults. The Fleet listeners match those defaults.
 - `ktranslate-snmp-test-hq` is still running as the manual test Deployment, next
   to the real `ktranslate-snmp-srl-{hq,branch1,branch2}`.
-- The `k3s` apply path runs the host's own `generate-k8s-telemetry.py`, which is
-  the modified working tree. Before any apply, compare its output with origin
-  in a scratch copy.
+
+### Read-only diff against live (2026-12-10, scratch only)
+
+Origin `e00cdd0` was cloned to `/root/fleet-render/origin` on the host, with the
+host's gitignored `groups/`, `.env`, `config/`, `dnsmasq/` and `state/` copied in.
+The generator ran there, and `kubectl diff -k` compared the result with the cluster.
+Nothing was applied, and the `/opt` checkout was not written.
+
+- **Blocker: the image.** `generate-k8s-telemetry.py` hard-codes
+  `KTRANSLATE_IMAGE = "quay.io/kentik/ktranslate:latest"` (line 25) and ignores
+  `KTRANSLATE_IMAGE` in `.env`. The live ktranslate Deployments run
+  `docker.io/srl-local/ktranslate:oplog-fix`, set by hand with `kubectl set` and
+  `kubectl patch` (managed-fields managers `kubectl-set` and `kubectl-patch`).
+  `apply -k` from the generator would roll every ktranslate pod back to upstream
+  latest. Fix the generator to read `KTRANSLATE_IMAGE` before any apply.
+- With the live image substituted in the scratch copy, no Deployment differs.
+  The flow, sFlow, syslog and SNMP Deployments match live exactly.
+- The flow-dns and gnmic ConfigMaps match live once the host `dnsmasq/` is used.
+  Without it, the generator falls back to sample IPs. The inputs must come from
+  the host.
+- Three poller ConfigMaps differ only by a comment block and the order of two
+  `TIMETRA-*` MIBs. The change is cosmetic. Pods do not restart on ConfigMap
+  changes alone.
+- `ktranslate-snmp-test-hq` and `hub-canary` are live but not in the kustomization.
+  `apply -k` does not prune them, so they stay. `ktranslate-snmp-test-hq` polls
+  the same `srl-hq` devices, so the data is duplicated until it is removed.
+- The `k3s` apply path runs `deploy-ktranslate-golden.sh`, which sources the host's
+  `.env` and runs the generator in the repo's working tree. The host working tree
+  is modified, so the output could differ again from this origin check.
 
 Still to do:
 - Pages UX for listeners, the port registry and advanced options.
