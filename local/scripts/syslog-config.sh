@@ -24,9 +24,11 @@ fi
 export_colocated_clab_host
 # shellcheck source=fabric-nodes.sh
 source "${ROOT}/scripts/fabric-nodes.sh"
+# shellcheck source=snmp-group-utils.sh
+source "${ROOT}/scripts/snmp-group-utils.sh"
 CLAB_NET="${CLAB_NETWORK:-clab}"
 DEVICES=("${SRL_NODES[@]}")
-KT_PORT=1514
+KT_PORT="$(ktranslate_listener_port "${ROOT}" syslog 1514)"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }

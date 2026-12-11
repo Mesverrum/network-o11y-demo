@@ -45,7 +45,7 @@ export function App() {
   const snmpDevicesRes = useQuery('snmp_devices');
 
   const collectors = parseCollectors(collectorsRes.frames);
-  const { sites, engines } = parsePipelines(pipelinesRes.frames);
+  const { sites, listeners, engines } = parsePipelines(pipelinesRes.frames);
   const deviceCount = rowsFromFrames(snmpDevicesRes.frames).length;
 
   function navigate(nextTab: NavTab, extra?: { site?: string; collector?: string }) {
@@ -207,6 +207,7 @@ export function App() {
             <OverviewView
               collectors={collectors}
               sites={sites}
+              listeners={listeners}
               engines={engines}
               deviceSeriesCount={deviceCount}
               onNavigate={navigate}
@@ -216,6 +217,7 @@ export function App() {
           {tab === 'sites' && (
             <SitesView
               sites={sites}
+              listeners={listeners}
               collectors={collectors}
               selectedSite={selectedSite}
               onSelectSite={setSelectedSite}

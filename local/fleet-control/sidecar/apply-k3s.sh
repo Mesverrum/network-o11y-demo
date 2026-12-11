@@ -2,14 +2,15 @@
 # Apply Fleet-rendered ktranslate state on the colocated k3s host.
 #
 # Called by reconciler.py when APPLY_BACKEND=k3s. The reconciler has already written
-# $GROUPS_DIR/<site>.env and $LISTENERS_JSON. This script only moves the k3s side:
-#   1. deploy-ktranslate-golden.sh  (generate groups, poller/catalog/listener manifests, kubectl apply, no prune)
-#   2. run-colocated-discovery.sh   for each site whose targets or rescan nonce changed (SKIP_RELOAD=1)
-#   3. deploy-ktranslate-golden.sh  again, so device catalogs built from the new discovery reach the cluster
-#   4. reload-ktranslate-devices.sh once, only if something was rescanned
+# $GROUPS_DIR/<site>.env and $LISTENERS_JSON. This script moves the k3s side:
+#   1. Seed empty state/devices-<site>.yaml + alloy/device-join.yml so k3s mounts succeed
+#   2. deploy-ktranslate-golden.sh  (generate groups, poller/catalog/listener manifests, kubectl apply)
+#   3. enable-snmp-srl.sh + run-discovery.sh (COLLECTOR_RUNTIME=k3s, SKIP_RELOAD=1) for each SCAN site
+#   4. refresh-flow-dns.sh + deploy-ktranslate-golden.sh (updated mibs_enabled + catalog)
+#   5. reload-ktranslate-devices.sh + re-wire traps/syslog/sFlow/softflowd/traffic
 #
 # Inputs from the reconciler: GROUPS_DIR, LISTENERS_JSON, CHANGED_GROUPS, RESCAN_GROUPS,
-# REMOVED_GROUPS, SIDECAR_HASH. Operator env: REPO_ROOT (default /opt/network-o11y-demo),
+# REMOVED_GROUPS, LISTENER_CHANGED, SIDECAR_HASH. Operator env: REPO_ROOT (default /opt/network-o11y-demo),
 # APPLY_DRY_RUN=1 prints the plan and runs nothing. ALLOW_DIRTY=1 skips the clean-checkout check.
 #
 # Removed sites are reported, never deleted: deploy has no prune, so their Deployments stay
@@ -20,6 +21,9 @@ REPO_ROOT="${REPO_ROOT:-/opt/network-o11y-demo}"
 LOCAL="${REPO_ROOT}/local"
 DRY="${APPLY_DRY_RUN:-0}"
 export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
+export COLLECTOR_RUNTIME="${COLLECTOR_RUNTIME:-k3s}"
+export LAB_FABRIC_PROFILE="${LAB_FABRIC_PROFILE:-colocated}"
+export HOME="${HOME:-/root}"
 
 say() { echo "[apply-k3s ${SIDECAR_HASH:-no-hash}] $*"; }
 run() {
@@ -69,21 +73,96 @@ for g in "${CHANGED[@]}" "${RESCAN[@]}"; do
   SCAN+=("$g")
 done
 
-say "changed=${CHANGED_GROUPS:-none} rescan=${RESCAN_GROUPS:-none} removed=${REMOVED_GROUPS:-none}"
+say "changed=${CHANGED_GROUPS:-none} rescan=${RESCAN_GROUPS:-none} removed=${REMOVED_GROUPS:-none} listener_changed=${LISTENER_CHANGED:-0}"
+
+if [[ "$DRY" != "1" ]]; then
+  mkdir -p "${LOCAL}/state" "${LOCAL}/alloy"
+  chown 1000:1000 "${LOCAL}/state" 2>/dev/null || true
+  shopt -s nullglob
+  for env_file in "${LOCAL}/groups"/*.env; do
+    _g="$(awk -F= '/^GROUP=/{print $2; exit}' "${env_file}")"
+    [[ -n "${_g}" ]] || continue
+    _dev="${LOCAL}/state/devices-${_g}.yaml"
+    if [[ ! -f "${_dev}" ]]; then
+      printf '{}\n' > "${_dev}"
+      chown 1000:1000 "${_dev}" 2>/dev/null || true
+    fi
+  done
+  shopt -u nullglob
+  [[ -f "${LOCAL}/alloy/device-join.yml" ]] || printf '[]\n' > "${LOCAL}/alloy/device-join.yml"
+fi
 
 # 1. Generate and apply the golden manifests.
-run bash "${LOCAL}/scripts/deploy-ktranslate-golden.sh"
+run env ALLOW_EMPTY_GROUPS=1 bash "${LOCAL}/scripts/deploy-ktranslate-golden.sh"
 
-# 2. Rediscover the sites that need it.
+# 2. Ensure SNMP agents on running SRL nodes are up, then rediscover the sites that need it.
+if (( ${#SCAN[@]} > 0 )); then
+  if [[ "$DRY" == "1" ]]; then
+    say "DRY: bash ${LOCAL}/scripts/enable-snmp-srl.sh"
+  else
+    bash "${LOCAL}/scripts/enable-snmp-srl.sh" || true
+  fi
+fi
+
+DISC_CHANGED=0
 for g in "${SCAN[@]:-}"; do
   [[ -n "$g" ]] || continue
-  run env SKIP_RELOAD=1 bash "${LOCAL}/scripts/run-colocated-discovery.sh" "$g"
+  if [[ "$DRY" == "1" ]]; then
+    say "DRY: env COLLECTOR_RUNTIME=k3s SKIP_RELOAD=1 bash ${LOCAL}/scripts/run-discovery.sh ${g}"
+  else
+    say "run: env COLLECTOR_RUNTIME=k3s SKIP_RELOAD=1 bash ${LOCAL}/scripts/run-discovery.sh ${g}"
+    rc=0
+    env COLLECTOR_RUNTIME=k3s SKIP_RELOAD=1 bash "${LOCAL}/scripts/run-discovery.sh" "$g" || rc=$?
+    case "$rc" in
+      0) DISC_CHANGED=1 ;;
+      2) ;;
+      *) exit "$rc" ;;
+    esac
+  fi
 done
 
-# 3 and 4. Only when discovery produced new device lists.
+# 3. Refresh DNS/catalog, re-apply manifests when discovery ran, and reload receivers once.
 if (( ${#SCAN[@]} > 0 )); then
-  run bash "${LOCAL}/scripts/deploy-ktranslate-golden.sh"
+  run env COLLECTOR_RUNTIME=k3s bash "${LOCAL}/scripts/refresh-flow-dns.sh"
+  run env ALLOW_EMPTY_GROUPS=1 bash "${LOCAL}/scripts/deploy-ktranslate-golden.sh"
   run env COLLECTOR_RUNTIME=k3s bash "${LOCAL}/scripts/reload-ktranslate-devices.sh"
+fi
+
+# 4. Keep device telemetry exporters (traps, syslog, sFlow, softflowd, traffic) wired to current listeners & ports.
+if (( ${#SCAN[@]} > 0 )) || [[ "${LISTENER_CHANGED:-0}" == "1" ]] || [[ -n "${CHANGED_GROUPS:-}" || -n "${REMOVED_GROUPS:-}" ]]; then
+  if [[ "$DRY" == "1" ]]; then
+    say "DRY: re-wire traps, syslog, sFlow, softflowd, traffic"
+  else
+    KTRANSLATE_CLAB_HOST="$(
+      docker network inspect "${CLAB_NETWORK:-clab}" -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true
+    )"
+    [[ -n "$KTRANSLATE_CLAB_HOST" && "$KTRANSLATE_CLAB_HOST" != "<no value>" ]] || KTRANSLATE_CLAB_HOST="172.20.20.1"
+    export KTRANSLATE_CLAB_HOST
+
+    if [[ -f "${LOCAL}/.env" ]]; then
+      set -a
+      # shellcheck disable=SC1091
+      source <(sed 's/\r$//' "${LOCAL}/.env")
+      set +a
+    fi
+
+    if [[ "${LAB_ALLOY_NETFLOW:-0}" == "1" || "${LAB_ALLOY_SNMP:-0}" == "1" ]]; then
+      python3 "${LOCAL}/scripts/render-device-join.py" || true
+    fi
+
+    bash "${LOCAL}/scripts/snmp-trap-config.sh"
+    bash "${LOCAL}/scripts/syslog-config.sh"
+    bash "${LOCAL}/scripts/sflow-config.sh"
+    bash "${LOCAL}/scripts/softflowd.sh"
+
+    if [[ "${LAB_AUTO_TRAFFIC:-1}" == "1" ]]; then
+      c1_iperf="$(docker exec client1 sh -c 'pgrep -c iperf3 2>/dev/null || echo 0' 2>/dev/null || echo 0)"
+      c2_wl="$(docker exec client2 sh -c 'pgrep -cf lab-traffic-workloads 2>/dev/null || echo 0' 2>/dev/null || echo 0)"
+      if [[ "${c1_iperf:-0}" == "0" || "${c2_wl:-0}" == "0" ]]; then
+        bash "${LOCAL}/scripts/traffic.sh" start || true
+      fi
+    fi
+  fi
 fi
 
 for g in "${REMOVED[@]:-}"; do

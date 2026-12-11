@@ -15,6 +15,22 @@ set -a
 source <(sed 's/\r$//' "$ENV_FILE")
 set +a
 
+# Ensure hostPath mounts exist before Alloy / ktranslate pods start.
+mkdir -p "${LOCAL}/state" "${LOCAL}/alloy"
+chown 1000:1000 "${LOCAL}/state" 2>/dev/null || true
+shopt -s nullglob
+for env_file in "${LOCAL}/groups"/*.env; do
+  _g="$(awk -F= '/^GROUP=/{print $2; exit}' "${env_file}")"
+  [[ -n "${_g}" ]] || continue
+  _dev="${LOCAL}/state/devices-${_g}.yaml"
+  if [[ ! -f "${_dev}" ]]; then
+    printf '{}\n' > "${_dev}"
+    chown 1000:1000 "${_dev}" 2>/dev/null || true
+  fi
+done
+shopt -u nullglob
+[[ -f "${LOCAL}/alloy/device-join.yml" ]] || printf '[]\n' > "${LOCAL}/alloy/device-join.yml"
+
 python3 "${LOCAL}/scripts/generate-k8s-telemetry.py"
 
 for key in GC_OTLP_URL GC_OTLP_ACCOUNT GC_OTLP_KEY; do
@@ -61,6 +77,10 @@ kubectl -n network-lab create secret generic grafana-cloud-credentials \
 
 kubectl apply -k "${K8S}"
 kubectl -n network-lab rollout status deployment/alloy --timeout=180s
+if kubectl -n network-lab get deployment flow-dns >/dev/null 2>&1; then
+  kubectl -n network-lab rollout status deployment/flow-dns --timeout=120s
+fi
+
 kt_on=1
 case "${LAB_KTRANSLATE:-1}" in
   0|false|FALSE|no|NO|off|OFF) kt_on=0 ;;
@@ -72,12 +92,15 @@ if [[ "${kt_on}" == "1" ]]; then
     if kubectl -n network-lab get deployment "${dep}" >/dev/null 2>&1; then
       kubectl -n network-lab rollout status "deployment/${dep}" --timeout=180s
     fi
-  done < <(k8s_snmp_deployment_names "${LOCAL}")
-  for dep in ktranslate-flow ktranslate-sflow ktranslate-syslog gnmic; do
+  done < <(k8s_snmp_deployment_names "${LOCAL}" 2>/dev/null || true)
+  while IFS= read -r dep; do
     if kubectl -n network-lab get deployment "${dep}" >/dev/null 2>&1; then
       kubectl -n network-lab rollout status "deployment/${dep}" --timeout=180s
     fi
-  done
+  done < <(ktranslate_listener_names "${LOCAL}")
+  if kubectl -n network-lab get deployment gnmic >/dev/null 2>&1; then
+    kubectl -n network-lab rollout status deployment/gnmic --timeout=180s
+  fi
   export COLLECTOR_RUNTIME=k3s
   if ! bash "${LOCAL}/scripts/verify-ktranslate-service-names.sh"; then
     echo "ERROR: ktranslate OTEL_SERVICE_NAME verification failed" >&2

@@ -71,7 +71,7 @@ ALLOWED_IMAGE_PREFIXES = tuple(
     p.strip()
     for p in os.environ.get(
         "ALLOWED_IMAGE_PREFIXES",
-        "kentik/ktranslate:,ghcr.io/mesverrum/ktranslate:,srl-local/ktranslate:,grafana/alloy:,srl-local/alloy:",
+        "kentik/ktranslate:,quay.io/kentik/ktranslate:,ghcr.io/mesverrum/ktranslate:,srl-local/ktranslate:,grafana/alloy:,srl-local/alloy:",
     ).split(",")
     if p.strip()
 )
@@ -108,6 +108,13 @@ def log(event, **fields):
 
 def scrub(text):
     return text.replace(TOKEN, "<redacted>") if TOKEN else text
+
+
+def normalize_image(image):
+    img = str(image or "").strip()
+    if img.startswith("docker.io/"):
+        return img[len("docker.io/"):]
+    return img
 
 
 def fleet(method, body):
@@ -352,21 +359,45 @@ def has_credentials(local, spec):
 
 
 def validate_image(image):
-    if not image:
+    img = normalize_image(image)
+    if not img:
         return None
-    if not IMAGE_TAG_RE.match(image):
+    if not IMAGE_TAG_RE.match(img):
         return f"invalid image syntax {image!r}"
-    if not any(image.startswith(prefix) for prefix in ALLOWED_IMAGE_PREFIXES):
+    if not any(img.startswith(prefix) for prefix in ALLOWED_IMAGE_PREFIXES):
         return f"image {image!r} not in ALLOWED_IMAGE_PREFIXES"
     return None
 
 
-def write_atomic(path, text):
+def write_atomic(path, text, mode=0o644):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    fd = os.open(tmp, flags, mode)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    except Exception:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+    if os.name != "nt":
+        os.chmod(tmp, mode)
     os.replace(tmp, path)
+
+
+def write_if_changed(path, text, mode=0o644):
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                if f.read() == text:
+                    if os.name != "nt" and (os.stat(path).st_mode & 0o777) != mode:
+                        os.chmod(path, mode)
+                    return False
+        except OSError:
+            pass
+    write_atomic(path, text, mode=mode)
+    return True
 
 
 def prune(groups_dir, declared):
@@ -457,6 +488,26 @@ def parse_group_text(text):
     return out
 
 
+def _devices_empty_for_live_group(site):
+    """When LIVE_GROUPS_DIR points to a real lab local/groups, check if state/devices-<site>.yaml has devices."""
+    if not LIVE_GROUPS_DIR or os.path.basename(os.path.normpath(LIVE_GROUPS_DIR)) != "groups":
+        return False
+    state_dir = os.path.join(os.path.dirname(os.path.normpath(LIVE_GROUPS_DIR)), "state")
+    if not os.path.isdir(state_dir):
+        return True
+    dev_path = os.path.join(state_dir, f"devices-{site}.yaml")
+    if not os.path.exists(dev_path):
+        return True
+    try:
+        with open(dev_path, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        if isinstance(data, dict) and not data:
+            return True
+    except Exception:
+        return True
+    return False
+
+
 def group_drift(site, text):
     """Keys that differ between the rendered group and the live file (values never logged)."""
     live_path = os.path.join(LIVE_GROUPS_DIR, f"{site}.env")
@@ -465,10 +516,18 @@ def group_drift(site, text):
     if not os.path.exists(live_path):
         return {"live_missing": True}
     with open(live_path, encoding="utf-8") as f:
-        live = parse_group_text(f.read())
+        raw = f.read()
+    live = parse_group_text(raw)
     want = parse_group_text(text)
     keys = sorted(k for k in set(live) | set(want) if live.get(k) != want.get(k))
-    return {"changed_keys": keys} if keys else {}
+    out = {}
+    if keys:
+        out["changed_keys"] = keys
+    if MARK not in raw:
+        out["unmanaged"] = True
+    if _devices_empty_for_live_group(site):
+        out["devices_empty"] = True
+    return out
 
 
 def listeners_drift(enabled):
@@ -493,7 +552,11 @@ def load_applied():
 
 
 def save_applied(state):
-    write_atomic(os.path.join(STATE_DIR, "applied.json"), json.dumps(state, indent=2, sort_keys=True) + "\n")
+    write_atomic(
+        os.path.join(STATE_DIR, "applied.json"),
+        json.dumps(state, indent=2, sort_keys=True) + "\n",
+        mode=0o600,
+    )
 
 
 def digest_text(text):
@@ -505,18 +568,20 @@ def digest_of(obj):
 
 
 def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
+    active_k = normalize_image(active_ktrans_image)
+    active_a = normalize_image(active_alloy_image)
     if not engine:
         return {
             "policy_status": "default",
-            "desired_ktranslate_image": active_ktrans_image,
-            "active_ktranslate_image": active_ktrans_image,
-            "desired_alloy_image": active_alloy_image,
-            "active_alloy_image": active_alloy_image,
+            "desired_ktranslate_image": active_k,
+            "active_ktranslate_image": active_k,
+            "desired_alloy_image": active_a,
+            "active_alloy_image": active_a,
             "maintenance_mode": False,
             "reload_nonce": 0,
         }
-    want_k = str(engine.get("ktranslate_image") or active_ktrans_image)
-    want_a = str(engine.get("alloy_image") or active_alloy_image)
+    want_k = normalize_image(engine.get("ktranslate_image") or active_k)
+    want_a = normalize_image(engine.get("alloy_image") or active_a)
     maint = bool(engine.get("maintenance_mode", False))
     reload_nonce = int(engine.get("reload_nonce") or 0)
 
@@ -527,9 +592,9 @@ def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
             "policy_status": "blocked_by_allowlist",
             "error": err_k or err_a,
             "desired_ktranslate_image": want_k,
-            "active_ktranslate_image": active_ktrans_image,
+            "active_ktranslate_image": active_k,
             "desired_alloy_image": want_a,
-            "active_alloy_image": active_alloy_image,
+            "active_alloy_image": active_a,
             "maintenance_mode": maint,
             "reload_nonce": reload_nonce,
         }
@@ -540,22 +605,22 @@ def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
         f'ALLOY_IMAGE="{want_a}"\n'
         f'MAINTENANCE_MODE="{"1" if maint else "0"}"\n'
     )
-    write_atomic(os.path.join(STATE_DIR, "engine.env"), env_text)
+    write_if_changed(os.path.join(STATE_DIR, "engine.env"), env_text, mode=0o600)
 
     if maint:
         return {
             "policy_status": "paused_maintenance",
             "desired_ktranslate_image": want_k,
-            "active_ktranslate_image": active_ktrans_image,
+            "active_ktranslate_image": active_k,
             "desired_alloy_image": want_a,
-            "active_alloy_image": active_alloy_image,
+            "active_alloy_image": active_a,
             "maintenance_mode": True,
             "reload_nonce": reload_nonce,
         }
 
-    new_active_k = active_ktrans_image
-    new_active_a = active_alloy_image
-    if want_k != active_ktrans_image or want_a != active_alloy_image:
+    new_active_k = active_k
+    new_active_a = active_a
+    if want_k != active_k or want_a != active_a:
         if UPGRADE_COMMAND:
             proc = run_shell(UPGRADE_COMMAND, {"KTRANSLATE_IMAGE": want_k, "ALLOY_IMAGE": want_a})
             log("upgrade", want_ktranslate=want_k, want_alloy=want_a, **proc)
@@ -565,9 +630,9 @@ def reconcile_engine(engine, active_ktrans_image, active_alloy_image):
                 return {
                     "policy_status": "upgrade_failed",
                     "desired_ktranslate_image": want_k,
-                    "active_ktranslate_image": active_ktrans_image,
+                    "active_ktranslate_image": active_k,
                     "desired_alloy_image": want_a,
-                    "active_alloy_image": active_alloy_image,
+                    "active_alloy_image": active_a,
                     "maintenance_mode": False,
                     "reload_nonce": reload_nonce,
                 }
@@ -602,14 +667,15 @@ def apply_command():
     return ""
 
 
-def compact_sites_status(results):
+def compact_sites_status(results, applied_live=False):
     if not results:
         return "none"
+    verb = "applied" if applied_live else "rendered"
     parts = []
     for name, info in sorted(results.items()):
         st = info["status"]
         if st == "rendered":
-            parts.append(f"{name}:rendered@r{info['revision']}")
+            parts.append(f"{name}:{verb}@r{info['revision']}")
         else:
             parts.append(f"{name}:{st}")
     return ",".join(parts)[:240]
@@ -620,7 +686,7 @@ def write_status(status):
 
 
 def reconcile_cycle(sites, listener_items, engine, active, prev):
-    """One pass: render, check ports, decide whether to apply. Returns (status, new_active, applied_state_or_None)."""
+    """One pass: render, check ports, decide whether to apply. Returns (status, applied_state_or_None)."""
     eng_state = reconcile_engine(engine, active["ktrans"], active["alloy"])
     active["ktrans"] = eng_state["active_ktranslate_image"]
     active["alloy"] = eng_state["active_alloy_image"]
@@ -635,23 +701,25 @@ def reconcile_cycle(sites, listener_items, engine, active, prev):
     if blocked:
         log("port_conflict", conflicts=conflicts)
 
-    removed_on_disk, drift = [], {}
-    listeners_written = False
-    if not blocked:
-        removed_on_disk = prune(GROUPS_DIR, declared=set(sites))
-        for name, text in rendered.items():
-            write_atomic(os.path.join(GROUPS_DIR, f"{name}.env"), text)
-        if removed_on_disk:
-            log("pruned_sites", pruned=removed_on_disk)
-        if listener_items and not listeners_invalid:
-            write_atomic(LISTENERS_JSON, listeners_document(enabled))
-            listeners_written = True
-
+    # Compare against the live target files BEFORE overwriting GROUPS_DIR / LISTENERS_JSON
+    # (on the colocated host, LIVE_GROUPS_DIR == GROUPS_DIR and LIVE_LISTENERS_JSON == LISTENERS_JSON).
+    drift = {}
     for name, text in rendered.items():
         d = group_drift(name, text)
         if d is not None:
             drift[name] = d
     lis_drift = listeners_drift(enabled) if listener_items else None
+
+    removed_on_disk = []
+    listeners_written = False
+    if not blocked:
+        removed_on_disk = prune(GROUPS_DIR, declared=set(sites))
+        for name, text in rendered.items():
+            write_if_changed(os.path.join(GROUPS_DIR, f"{name}.env"), text, mode=0o600)
+        if removed_on_disk:
+            log("pruned_sites", pruned=removed_on_disk)
+        if listener_items and not listeners_invalid:
+            listeners_written = write_if_changed(LISTENERS_JSON, listeners_document(enabled), mode=0o644)
 
     site_digests = {n: digest_text(t) for n, t in rendered.items()}
     rescan = {n: results[n]["rescan_nonce"] for n in rendered}
@@ -663,11 +731,12 @@ def reconcile_cycle(sites, listener_items, engine, active, prev):
         changed = [n for n in rendered if drift.get(n) not in (None, {})]
         rescan_changed = []
         listeners_changed = bool(lis_drift)
+        removed = list(removed_on_disk)
     else:
         changed = [n for n in rendered if site_digests[n] != prev.get("sites", {}).get(n)]
         rescan_changed = [n for n in rendered if rescan[n] != prev.get("rescan", {}).get(n)]
         listeners_changed = listeners_digest != prev.get("listeners")
-    removed = [n for n in (prev or {}).get("sites", {}) if n not in sites]
+        removed = [n for n in prev.get("sites", {}) if n not in sites]
     needs_apply = bool(changed or rescan_changed or listeners_changed or removed)
     desired = digest_of({"sites": site_digests, "rescan": rescan, "listeners": listeners_digest})
 
@@ -709,8 +778,10 @@ def reconcile_cycle(sites, listener_items, engine, active, prev):
             "CHANGED_GROUPS": ",".join(changed),
             "RESCAN_GROUPS": ",".join(rescan_changed),
             "REMOVED_GROUPS": ",".join(removed),
+            "LISTENER_CHANGED": "1" if listeners_changed else "0",
         })
-        log("apply", digest=desired, changed=changed, rescan=rescan_changed, removed=removed, **proc)
+        log("apply", digest=desired, changed=changed, rescan=rescan_changed, removed=removed,
+            listeners_changed=listeners_changed, **proc)
         apply_ok = proc["ok"]
         active["failed"] = None if apply_ok else desired
         if not apply_ok:
@@ -735,7 +806,12 @@ def reconcile_cycle(sites, listener_items, engine, active, prev):
     # Render-only never records a baseline: nothing was applied.
     new_applied = None
     if APPLY_BACKEND != "render" and apply_ok is True and not blocked and all_sites_ok and not listeners_invalid:
-        new_applied = {"sites": site_digests, "rescan": rescan, "listeners": listeners_digest}
+        new_applied = {
+            "sites": site_digests,
+            "rescan": rescan,
+            "listeners": listeners_digest,
+            "last_reload_nonce": int((prev or {}).get("last_reload_nonce", 0)),
+        }
     return status, new_applied
 
 
@@ -756,9 +832,13 @@ def main():
     fleet_hash = None
     sites, listener_items, engine = {}, [], {}
     has_seen_config = False
-    active = {"ktrans": ACTIVE_KTRANSLATE_IMAGE, "alloy": ACTIVE_ALLOY_IMAGE, "failed": None}
+    active = {
+        "ktrans": normalize_image(ACTIVE_KTRANSLATE_IMAGE),
+        "alloy": normalize_image(ACTIVE_ALLOY_IMAGE),
+        "failed": None,
+    }
     prev = load_applied()
-    last_reload_nonce = 0
+    last_reload_nonce = int((prev or {}).get("last_reload_nonce", 0))
     last_report = None
 
     while True:
@@ -784,17 +864,25 @@ def main():
             else:
                 status, new_applied = reconcile_cycle(sites, listener_items, engine, active, prev)
                 if new_applied is not None:
-                    prev = new_applied
-                    save_applied(prev)
+                    new_applied["last_reload_nonce"] = last_reload_nonce
+                    if new_applied != prev:
+                        prev = new_applied
+                        save_applied(prev)
 
                 want_reload = status["engine"].get("reload_nonce", 0)
                 if want_reload and want_reload != last_reload_nonce and not status["engine"]["maintenance_mode"]:
+                    reload_ok = True
                     if RELOAD_COMMAND:
                         proc = run_shell(RELOAD_COMMAND)
                         log("reload", nonce=want_reload, **proc)
+                        reload_ok = proc["ok"]
                     else:
                         log("reload_ack", nonce=want_reload, note="RELOAD_COMMAND unset; acknowledged")
-                    last_reload_nonce = want_reload
+                    if reload_ok:
+                        last_reload_nonce = want_reload
+                        if prev is not None:
+                            prev["last_reload_nonce"] = last_reload_nonce
+                            save_applied(prev)
                 status["last_reload_nonce"] = last_reload_nonce
 
             status["checked_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -807,7 +895,10 @@ def main():
             attrs["sidecar_backend"] = APPLY_BACKEND
             attrs["sidecar_status"] = status["status"]
             attrs["sidecar_desired_digest"] = str(status.get("desired_digest") or "")
-            attrs["sites_status"] = compact_sites_status(status.get("sites") or {})
+            attrs["sites_status"] = compact_sites_status(
+                status.get("sites") or {},
+                applied_live=(APPLY_BACKEND != "render" and status["status"] == "ok"),
+            )
             attrs["listeners_status"] = ",".join(
                 f"{k}:{v['status']}" for k, v in sorted((status.get("listeners") or {}).items())
             )[:240] or "none"

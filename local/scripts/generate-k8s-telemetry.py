@@ -63,8 +63,9 @@ def load_local_env() -> None:
 
 
 def run_generate_groups() -> None:
-    subprocess.run(["bash", str(LOCAL / "scripts" / "generate-groups.sh")], cwd=LOCAL, check=True)
-    subprocess.run(["bash", str(LOCAL / "scripts" / "write-compose-host-env.sh")], cwd=LOCAL, check=True)
+    env = os.environ.copy()
+    subprocess.run(["bash", str(LOCAL / "scripts" / "generate-groups.sh")], cwd=LOCAL, env=env, check=True)
+    subprocess.run(["bash", str(LOCAL / "scripts" / "write-compose-host-env.sh")], cwd=LOCAL, env=env, check=True)
 
 
 def read_text(path: Path) -> str:
@@ -139,6 +140,8 @@ def yaml_block(text: str, indent: int = 4) -> str:
 def load_poller_configs() -> list[tuple[str, str]]:
     configs = sorted((LOCAL / "config").glob("poller-*.yaml"))
     if not configs:
+        if env_flag("ALLOW_EMPTY_GROUPS", "0"):
+            return []
         raise SystemExit("no poller configs — cp groups/srl-hq.env.sample groups/srl-hq.env && make generate")
     return [(p.stem.replace("poller-", ""), read_text(p)) for p in configs]
 
@@ -307,6 +310,7 @@ spec:
       containers:
         - name: ktranslate
           image: {KTRANSLATE_IMAGE}
+          imagePullPolicy: IfNotPresent
 {ktranslate_env(name, host)}
           args:
             - --format=otel
@@ -430,6 +434,7 @@ spec:
       containers:
         - name: ktranslate
           image: {KTRANSLATE_IMAGE}
+          imagePullPolicy: IfNotPresent
 {ktranslate_env(name, host)}
           args:
 {arg_lines}
@@ -618,6 +623,10 @@ data:
         cwd=LOCAL,
         check=False,
     )
+    device_join_path = LOCAL / "alloy" / "device-join.yml"
+    if not device_join_path.exists():
+        device_join_path.parent.mkdir(parents=True, exist_ok=True)
+        device_join_path.write_text("[]\n", encoding="utf-8")
     subprocess.run(
         ["bash", str(LOCAL / "scripts" / "render-alloy-netflow.sh")],
         cwd=LOCAL,
@@ -735,12 +744,6 @@ data:
         args.dry_run,
     )
 
-    write_manifest("ktranslate-poller-configmaps.yaml", poller_configmaps(groups), args.dry_run)
-    write_manifest("ktranslate-snmp.yaml", snmp_deployments(groups, host, listener_ports), args.dry_run)
-    for item in listeners:
-        write_manifest(f"{item['name']}.yaml", listener_manifest(item, host), args.dry_run)
-    write_manifest("flow-dns.yaml", flow_dns_manifest(host), args.dry_run)
-
     resources = [
         "namespace.yaml",
         "lab-host-identity.yaml",
@@ -749,12 +752,16 @@ data:
         "flow-dns.yaml",
         "snmp-profiles-configmap.yaml",
         "catalog-configmap.yaml",
-        "ktranslate-poller-configmaps.yaml",
-        "ktranslate-snmp.yaml",
-        *[f"{item['name']}.yaml" for item in listeners],
-        "gnmic-configmap.yaml",
-        "gnmic.yaml",
     ]
+    if groups:
+        write_manifest("ktranslate-poller-configmaps.yaml", poller_configmaps(groups), args.dry_run)
+        write_manifest("ktranslate-snmp.yaml", snmp_deployments(groups, host, listener_ports), args.dry_run)
+        resources.extend(["ktranslate-poller-configmaps.yaml", "ktranslate-snmp.yaml"])
+    for item in listeners:
+        write_manifest(f"{item['name']}.yaml", listener_manifest(item, host), args.dry_run)
+    write_manifest("flow-dns.yaml", flow_dns_manifest(host), args.dry_run)
+    resources.extend([f"{item['name']}.yaml" for item in listeners])
+    resources.extend(["gnmic-configmap.yaml", "gnmic.yaml"])
     kust = "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n"
     kust += "\n".join(f"  - {r}" for r in resources)
     write_manifest("kustomization.yaml", kust, args.dry_run)

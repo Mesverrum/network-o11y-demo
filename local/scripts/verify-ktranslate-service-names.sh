@@ -92,7 +92,7 @@ if [[ "${COLLECTOR_RUNTIME:-}" == "k3s" ]] || kubectl get namespace network-lab 
     fi
     _check_otel_name "k3s/${dep}" "${otel}" "$(_expected_suffix "${dep}")"
   done < <(k8s_snmp_deployment_names "${ROOT}")
-  for dep in ktranslate-flow ktranslate-sflow ktranslate-syslog; do
+  while IFS= read -r dep; do
     if ! kubectl -n network-lab get deployment "${dep}" >/dev/null 2>&1; then
       continue
     fi
@@ -102,7 +102,7 @@ if [[ "${COLLECTOR_RUNTIME:-}" == "k3s" ]] || kubectl get namespace network-lab 
       continue
     fi
     _check_otel_name "k3s/${dep}" "${otel}" "$(_expected_suffix "${dep}")"
-  done
+  done < <(ktranslate_listener_names "${ROOT}")
 fi
 
 if command -v docker >/dev/null 2>&1 && [[ -f compose-groups.generated.yaml ]]; then

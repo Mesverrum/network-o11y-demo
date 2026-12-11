@@ -113,6 +113,9 @@ def main() -> int:
     args = parser.parse_args()
     path = Path(args.repo) / "pkg" / "cat" / "kkc.go"
     text = path.read_text(encoding="utf-8")
+    if PATCHED_MARKER in text:
+        print("already patched (upstream exportJchfBatches)")
+        return 0
     changed = False
 
     text, c = apply_patch(text, "formatter-reuse", PATCH_FORMATTER_REUSE_OLD, PATCH_FORMATTER_REUSE_NEW)

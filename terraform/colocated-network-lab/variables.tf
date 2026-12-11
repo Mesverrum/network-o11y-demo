@@ -120,3 +120,77 @@ variable "gc_otlp_key_2" {
   default     = ""
   sensitive   = true
 }
+
+variable "ami_id" {
+  description = "Optional AL2023 AMI ID override. Empty uses latest AL2023 on first create (ignored on updates)."
+  type        = string
+  default     = ""
+}
+
+variable "ktranslate_image" {
+  description = "ktranslate image pinned in local/.env and sidecar.env"
+  type        = string
+  default     = "srl-local/ktranslate:oplog-fix"
+}
+
+variable "alloy_image" {
+  description = "Alloy image pinned in local/.env and sidecar.env"
+  type        = string
+  default     = "grafana/alloy:latest"
+}
+
+variable "ecr_alloy_image" {
+  description = "Optional ECR source image to pull and tag as alloy_image"
+  type        = string
+  default     = ""
+}
+
+variable "fleet_base" {
+  description = "Grafana Fleet Management API base URL for ktrans-sidecar"
+  type        = string
+  default     = "https://fleet-management-prod-028.grafana.net"
+}
+
+variable "fleet_instance_id" {
+  description = "Grafana Cloud stack instance ID for ktrans-sidecar"
+  type        = string
+  default     = "1544961"
+}
+
+variable "fm_token_param" {
+  description = "SSM Parameter Store path holding the Fleet Management collector token"
+  type        = string
+  default     = "/network-o11y-demo/ktrans-sidecar/fm-token"
+}
+
+variable "fm_token" {
+  description = "Optional Fleet Management collector token to write into fm_token_param"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "sidecar_collector_id" {
+  description = "Collector ID registered by ktrans-sidecar in Fleet Management"
+  type        = string
+  default     = "ktrans-sidecar-colo"
+}
+
+variable "sidecar_collector_name" {
+  description = "Collector display name registered by ktrans-sidecar in Fleet Management"
+  type        = string
+  default     = "colocated-k3s"
+}
+
+variable "sidecar_attributes" {
+  description = "JSON localAttributes registered by ktrans-sidecar in Fleet Management"
+  type        = string
+  default     = "{\"site\":\"colocated\",\"role\":\"ktrans-sidecar\"}"
+}
+
+variable "sidecar_managed" {
+  description = "1 = Fleet sidecar owns local/groups/*.env and SNMP discovery; 0 = standalone site groups"
+  type        = string
+  default     = "1"
+}
+
