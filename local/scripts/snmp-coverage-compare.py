@@ -45,9 +45,9 @@ def q(ctx: str, expr: str) -> list[dict]:
         raise SystemExit(f"query failed: {expr}\n{(r.stdout + r.stderr)[:300]} ({e})")
 
 
-def names(ctx: str, sel: str) -> dict[str, int]:
+def names(ctx: str, sel: str, window: str = "10m") -> dict[str, int]:
     # last_over_time bounds the lookback so only series written recently are counted.
-    res = q(ctx, f'count by (__name__) (last_over_time({{{sel},snmp_target=~".+"}}[10m]))')
+    res = q(ctx, f'count by (__name__) (last_over_time({{{sel},snmp_target=~".+"}}[{window}]))')
     return {
         r["metric"]["__name__"]: int(float(r["value"][1]))
         for r in res
@@ -73,10 +73,11 @@ def family(name: str) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--context", default="networko11ydev")
+    ap.add_argument("--window", default="10m", help="lookback for last_over_time (use a short one right after a config change)")
     ap.add_argument("--out", default=str(ROOT / "docs" / "snmp-exporter-vs-ktranslate-coverage.md"))
     a = ap.parse_args()
 
-    data = {k: names(a.context, sel) for k, sel in SOURCES.items()}
+    data = {k: names(a.context, sel, a.window) for k, sel in SOURCES.items()}
     dev = {k: per_device(a.context, sel) for k, sel in SOURCES.items()}
     for k in SOURCES:
         print(f"{k:11s} metric names={len(data[k]):4d} series={sum(data[k].values()):6d} devices={len(dev[k])}")
@@ -96,7 +97,7 @@ def main() -> int:
         "# SNMP coverage: ktranslate (Fleet control plane) vs stock Alloy prometheus.exporter.snmp",
         "",
         f"Measured {now} on {a.context} with `local/scripts/snmp-coverage-compare.py`. Counts are series with a",
-        "`snmp_target` label seen in the last 10 minutes. Scrape bookkeeping (`scrape_*`, `snmp_scrape_*`, `target_info`) is excluded.",
+        f"`snmp_target` label seen in the last {a.window}. Scrape bookkeeping (`scrape_*`, `snmp_scrape_*`, `target_info`) is excluded.",
         "",
         "| Source | Selector | Metric names | Series | Devices |",
         "|---|---|---:|---:|---:|",
@@ -123,11 +124,14 @@ def main() -> int:
         stock_up = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifAdminStatus",collector="snmp_exporter",snmp_variant="stock",snmp_target="{d}"}}[10m]) == 1)')
         kt_if = q(a.context, f'count by (ifName) (last_over_time({{__name__="ifHCInOctets",collector="ktranslate",snmp_target="{d}"}}[10m]))')
         stock_all = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifHCInOctets",collector="snmp_exporter",snmp_variant="stock",snmp_target="{d}"}}[10m]))')
-        ifaces.append((d, len(stock_all), len(stock_up), len(kt_if)))
+        cust = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifHCInOctets",collector="snmp_exporter",snmp_variant="custom",snmp_target="{d}"}}[{a.window}]))')
+        ifaces.append((d, len(stock_all), len(stock_up), len(cust), len(kt_if)))
     md += ["", "## Interfaces per device (ifHCInOctets)", "",
-           "| Device | stock, all ifIndex | stock, admin-up | ktranslate |", "|---|---:|---:|---:|"]
-    md += [f"| {d} | {s_all} | {s_up} | {k} |" for d, s_all, s_up, k in ifaces]
-    md += ["", "Stock walks every ifIndex. The admin-up count matches ktranslate on every device, so the raw series gap is interface cardinality, not missing telemetry.", ""]
+           f"| Device | stock, all ifIndex | stock, admin-up (ifAdminStatus==1) | custom (admin-up filter, last {a.window}) | ktranslate |",
+           "|---|---:|---:|---:|---:|"]
+    md += [f"| {d} | {s_all} | {s_up} | {c} | {k} |" for d, s_all, s_up, c, k in ifaces]
+    md += ["", "Stock walks every ifIndex. Its admin-up count matches ktranslate on every device. The custom variant replaces",
+           "if_mib with column-level walks plus a dynamic filter on ifAdminStatus (`^1$`), so it polls only admin-up interfaces.", ""]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text("\n".join(md) + "\n", encoding="utf-8", newline="\n")
     print("wrote", a.out)
