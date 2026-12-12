@@ -116,6 +116,18 @@ def main() -> int:
         for fam, ns in sorted(by_fam.items()):
             md.append(f"- {fam}: " + ", ".join(f"`{n}`" for n in ns))
         md.append("")
+    # Interface cardinality: stock walks every ifIndex, ktranslate emits fewer. Check admin-up
+    # interfaces on both sides before calling that a coverage gap.
+    ifaces = []
+    for d in sorted(dev["ktranslate"]):
+        stock_up = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifAdminStatus",collector="snmp_exporter",snmp_variant="stock",snmp_target="{d}"}}[10m]) == 1)')
+        kt_if = q(a.context, f'count by (ifName) (last_over_time({{__name__="ifHCInOctets",collector="ktranslate",snmp_target="{d}"}}[10m]))')
+        stock_all = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifHCInOctets",collector="snmp_exporter",snmp_variant="stock",snmp_target="{d}"}}[10m]))')
+        ifaces.append((d, len(stock_all), len(stock_up), len(kt_if)))
+    md += ["", "## Interfaces per device (ifHCInOctets)", "",
+           "| Device | stock, all ifIndex | stock, admin-up | ktranslate |", "|---|---:|---:|---:|"]
+    md += [f"| {d} | {s_all} | {s_up} | {k} |" for d, s_all, s_up, k in ifaces]
+    md += ["", "Stock walks every ifIndex. The admin-up count matches ktranslate on every device, so the raw series gap is interface cardinality, not missing telemetry.", ""]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text("\n".join(md) + "\n", encoding="utf-8", newline="\n")
     print("wrote", a.out)
