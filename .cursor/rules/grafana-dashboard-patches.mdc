@@ -47,7 +47,7 @@ These are fixes the operator applies via Grafana Assistant / UI. **Do not overwr
 | **Interface errors/s** | `rate(ifInErrors{...}[$__rate_interval])` | raw `ifInErrors` divided by anything (it is cumulative) |
 | **Interface error %** | `100 * rate(ifInErrors{...}[$__rate_interval]) / (rate(ifHCInUcastPkts{...}[$__rate_interval]) + 1)` | raw counter over a packet rate |
 | **Device / interface labels** | `snmp_target`, `snmp_group`, `ifName`, `ifAlias`, `ifDescr` | `device_name`, `tags_snmp_group`, `if_interface_name`, `provider` on SNMP series |
-| **Ping** | `kentik_ping_*{device_name=~"$instance"}` (Alloy does not rename ping) | `snmp_target` on ping series |
+| **Ping** | `kentik_ping_*{snmp_target=~"$instance"}` (Alloy copies `device_name` to `snmp_target` at ingest, 2026-12-14) | `device_name` on ping series (gone) |
 | **Table rename / index keys** | Current label names (`ifName`, `snmp_group`) | Old names (a rename keyed on `if_interface_name` silently does nothing) |
 | **Flow bytes** | `max_over_time(network_io_by_flow_bytes[...])` | `rate(network_io_by_flow_bytes[...])` |
 | **Trap volume** | Loki: `count_over_time({service_name=~"ktranslate.*"} \|~ "(?i)(KSnmpTrap\|linkDown\|…)" [$__interval])` | `rate(kentik_ktranslate_chf_kkc_snmp_traps[5m])` |
@@ -60,7 +60,7 @@ These are fixes the operator applies via Grafana Assistant / UI. **Do not overwr
 | **Timeseries trends** | `instant: false`, range query | `instant: true` on timeseries |
 | **BGP state** | `tBgpPeerNgConnState="established"` / `!="established"` | Magic `== 6` (acceptable in legacy panels; prefer strings in new work) |
 | **SNMP tables** | `labelsToFields` → `merge` → `organize`; hide `deployment_host`, `src_addr`, … | Raw instant tables; missing `merge` (shows 1 row only) |
-| **Device drill-down** | `/d/ktranslate-device-details?var-instance=${__data.fields.device_name}` | Legacy `magz6qw1` UID |
+| **Device drill-down** | `/d/ktranslate-device-details?var-instance=${__data.fields.snmp_target}` | `${__data.fields.device_name}` (no longer on the series); legacy `magz6qw1` UID |
 | **New Device Details UI (ktranslate)** | Follow `docs/grafana-network-dashboard-design-patterns.md` | Ad-hoc layout/naming/table transforms |
 
 **SNMP inventory:** `count by (snmp_target) (snmp_CPU)` — **not** `kentik_snmp_DeviceMetrics` (AWS path only). The Alloy A0–A4 boards are retired; do not recreate them.

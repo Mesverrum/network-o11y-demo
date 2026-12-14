@@ -227,6 +227,8 @@ Expect **11** running containers (5 fabric + 6 collectors) when healthy. With op
 | Flow conversations | `count(network_io_by_flow_bytes)` |
 | Flow throughput (bps) | `sum(network_io_by_flow_bytes) * 8 / 60` (flow rollups are still 60s delta gauges — do **not** `rate()`) |
 
+**One device key (2026-12-14):** every device-scoped series carries `snmp_target`. SNMP metrics set it from the ktranslate device name. Alloy copies `device_name` to `snmp_target` at ingest on flow (`network_io_by_flow_bytes`), ping (`kentik_ping_*`) and CHF (`kentik_ktranslate_chf_kkc_*`) datapoints, and on ktranslate trap/syslog Loki bodies (`"snmp_target"` in the JSON), then drops `device_name`. Query `snmp_target` on new work. `device_name` survives only where the pipeline needs it before the rename (the `groupbyattrs` split on SNMP) and in the historical Alloy-fork notes.
+
 **Alloy OTTL / OTLP relabeling gotchas (do not re-hit these):**
 
 1. **Dotted OTLP names vs underscored Prometheus names:** ktranslate emits `kentik.snmp.*` (dots) over OTLP gRPC; Prometheus converts `.` → `_` after export. OTTL rules matching `kentik_snmp_.*` match **zero** metrics. Match `^kentik[.]snmp[.].*` (or `^kentik[._]snmp[._].*`). Same for dotted attribute keys (`tags.snmp_group`, `mib.name`, `mib.table`).
