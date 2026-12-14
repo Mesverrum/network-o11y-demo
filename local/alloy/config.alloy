@@ -59,12 +59,28 @@ otelcol.receiver.otlp "default" {
   http { }
 
   output {
-    metrics = [
-      otelcol.processor.filter.drop_gnmic_topology.input,
-      otelcol.processor.filter.keep_gnmic_topology.input,
-    ]
-    logs    = [otelcol.processor.filter.drop_orb_debug.input]
+    metrics = [otelcol.processor.transform.preprocessing.input]
+    logs    = [otelcol.processor.transform.log_names.input]
     traces  = [otelcol.processor.resourcedetection.default.input]
+  }
+}
+
+// ktranslate trap and syslog events are log bodies (maps), and device_name sits in the
+// body JSON, not in a stream label. Copy it to snmp_target so Loki panels filter on the
+// same key as the metrics, then drop the old key.
+otelcol.processor.transform "log_names" {
+  error_mode = "ignore"
+
+  log_statements {
+    context = "log"
+    statements = [
+      `set(body["snmp_target"], body["device_name"]) where body["device_name"] != nil`,
+      `delete_key(body, "device_name") where body["device_name"] != nil`,
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.filter.drop_orb_debug.input]
   }
 }
 
@@ -176,52 +192,9 @@ otelcol.processor.transform "docker_logs" {
   }
 }
 
-// gnmic neighbor tables stay out of Grafana. Alloy only forks them to
-// topology-exporter (graph.Reconcile). Ops metrics (interfaces/BGP/CPU)
-// still go through preprocessing.
-
-otelcol.processor.filter "drop_gnmic_topology" {
-  error_mode = "ignore"
-
-  metrics {
-    metric = [
-      `IsMatch(name, ".*lldp_interface_neighbor.*")`,
-    ]
-  }
-
-  output {
-    metrics = [otelcol.processor.transform.preprocessing.input]
-  }
-}
-
-otelcol.processor.filter "keep_gnmic_topology" {
-  error_mode = "ignore"
-
-  metrics {
-    metric = [
-      `not IsMatch(name, ".*lldp_interface_neighbor.*")`,
-    ]
-  }
-
-  output {
-    metrics = [otelcol.processor.transform.gnmic_topology.input]
-  }
-}
-
-otelcol.processor.transform "gnmic_topology" {
-  error_mode = "ignore"
-
-  metric_statements {
-    context    = "datapoint"
-    statements = [
-      `set(attributes["device_name"], ConvertCase(attributes["source"], "lower")) where attributes["source"] != nil`,
-    ]
-  }
-
-  output {
-    metrics = [otelcol.exporter.otlphttp.topology.input]
-  }
-}
+// gNMI (interfaces, BGP, CPU, LLDP neighbors) goes through preprocessing like the
+// rest of the ops metrics. The topology-exporter fork that used to take LLDP is
+// parked; see local/docs/history/topology-fork.md.
 
 // Official Grafana Cloud ktranslate-netflow integration shape:
 // rename kentik.rollup.bytes_by_flow → network.io.by_flow and remap attributes.
@@ -253,6 +226,12 @@ otelcol.processor.transform "preprocessing" {
       `set(datapoint.attributes["site"], "branch2") where IsMatch(metric.name, "^kentik[._]snmp[._].*") and IsMatch(datapoint.attributes["device_name"], "leaf-br2")`,
       `set(datapoint.attributes["platform"], "sr-linux") where IsMatch(metric.name, "^kentik[._]snmp[._].*") and IsMatch(datapoint.attributes["device_name"], "spine.*|leaf.*")`,
       `set(datapoint.attributes["tenant"], "network-o11y-demo") where IsMatch(metric.name, "^kentik[._]snmp[._].*") and datapoint.attributes["device_name"] != nil`,
+      // One inventory key across sources: flow, ping and CHF series carried device_name
+      // (the exporter or polled device). Copy it to snmp_target and drop device_name, so
+      // every device-scoped panel filters on the same label. SNMP series already carry
+      // snmp_target and are untouched here.
+      `set(datapoint.attributes["snmp_target"], datapoint.attributes["device_name"]) where IsMatch(metric.name, "^(network[.]io[.]by_flow|kentik[._]ping[._].*|kentik[._]ktranslate[._]chf[._].*)$") and datapoint.attributes["device_name"] != nil`,
+      `delete_key(datapoint.attributes, "device_name") where IsMatch(metric.name, "^(network[.]io[.]by_flow|kentik[._]ping[._].*|kentik[._]ktranslate[._]chf[._].*)$")`,
       `set(datapoint.attributes["integration"], "ktranslate-netflow") where metric.name == "network.io.by_flow"`,
       `set(datapoint.attributes["network.protocol.name"], datapoint.attributes["application"]) where metric.name == "network.io.by_flow"`,
       `delete_key(datapoint.attributes, "application") where metric.name == "network.io.by_flow"`,
