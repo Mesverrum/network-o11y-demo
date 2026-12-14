@@ -198,6 +198,28 @@ if [[ -z "${TOPOLOGY_EXPORTER_OTLP:-}" ]]; then
 fi
 TOPO_SCRAPE_ADDR="${TOPOLOGY_EXPORTER_OTLP#http://}"
 TOPO_SCRAPE_ADDR="${TOPO_SCRAPE_ADDR#https://}"
+# The topology-exporter /metrics scrape only works while the exporter fork runs
+# (parked 2026-12-13; see local/docs/history/topology-fork.md). Off by default so
+# Alloy stops logging "Failed to scrape" for 127.0.0.1:9100. The SNMP topology walk
+# (LAB_ALLOY_SNMP_TOPOLOGY) and its receiver are unaffected.
+TOPO_EXPORTER_SCRAPE=0
+case "${LAB_TOPOLOGY_EXPORTER_SCRAPE:-0}" in
+  1|true|yes|on|TRUE|YES|ON) TOPO_EXPORTER_SCRAPE=1 ;;
+esac
+EXPORTER_SCRAPE_BLOCK=""
+if [[ "${TOPO_EXPORTER_SCRAPE}" -eq 1 ]]; then
+  EXPORTER_SCRAPE_BLOCK="$(cat <<EOS
+
+// Reconciled graph (and exporter health) back into the Grafana OTLP path.
+// Neighbor walks stay on otlphttp.topology only; this scrape is /metrics.
+prometheus.scrape "topology_exporter_graph" {
+  targets         = [{ __address__ = "${TOPO_SCRAPE_ADDR}", "job" = "network-topology-exporter" }]
+  scrape_interval = "30s"
+  forward_to      = [otelcol.receiver.prometheus.topology_graph.receiver]
+}
+EOS
+)"
+fi
 # prometheus.scrape rejects timeout >= interval (lab often shortens cold to 60s).
 eval "$(python3 - "${HOT_INTERVAL}" "${HOT_TIMEOUT}" "${COLD_INTERVAL}" "${COLD_TIMEOUT}" "${TOPO_INTERVAL}" "${TOPO_TIMEOUT}" <<'PY'
 import sys
@@ -241,14 +263,8 @@ otelcol.exporter.otlphttp "topology" {
   }
 }
 
-// Reconciled graph (and exporter health) back into the Grafana OTLP path.
-// Neighbor walks stay on otlphttp.topology only; this scrape is /metrics.
-prometheus.scrape "topology_exporter_graph" {
-  targets         = [{ __address__ = "${TOPO_SCRAPE_ADDR}", "job" = "network-topology-exporter" }]
-  scrape_interval = "30s"
-  forward_to      = [otelcol.receiver.prometheus.topology_graph.receiver]
-}
-
+${EXPORTER_SCRAPE_BLOCK}
+// Receiver for the reconciled graph (prometheus.network_topology forwards here).
 otelcol.receiver.prometheus "topology_graph" {
   output {
     metrics = [otelcol.processor.transform.preprocessing.input]

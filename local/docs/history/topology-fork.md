@@ -105,12 +105,10 @@ Comment in `local/scripts/render-alloy-snmp-scrape.sh` (verbatim):
 # prometheus.network_topology; only the reconciled graph is scraped back.
 ```
 
-Check in `local/scripts/alloy-topology-glue-colocated.sh` (verbatim):
-
-```python
-if "keep_gnmic_topology" not in merged:
-    raise SystemExit("gnmic topology fork missing")
-```
+Check in `local/scripts/alloy-topology-glue-colocated.sh`: **kept**, not removed. The glue
+script still rewrites the live Alloy config. With the fork gone, this check is the guard
+that makes it stop before it applies anything (the check runs on the merged config and
+finds no `keep_gnmic_topology`). The script is not run while the fork is parked.
 
 ## Still in place (not removed)
 
@@ -125,7 +123,9 @@ if "keep_gnmic_topology" not in merged:
 1. `git log -- local/alloy/config.alloy` finds the commit before 2026-12-13.
 2. Put the three blocks above back, and point the receiver fan-out at
    `drop_gnmic_topology` and `keep_gnmic_topology` again.
-3. Restore the glue-script check and the topology-exporter deployment
-   (`LAB_TOPOLOGY_EXPORTER=1`, `make topology-up`).
-4. Remove the `lldp-neighbor-presence` processor from `local/gnmic/gnmic-colocated.yaml`,
-   or keep it. It only adds a marker value and does not conflict with the fork.
+3. Restore the topology-exporter deployment (`LAB_TOPOLOGY_EXPORTER=1`, `make topology-up`)
+   and set `LAB_TOPOLOGY_EXPORTER_SCRAPE=1` so `render-alloy-snmp-scrape.sh` emits the
+   `topology_exporter_graph` /metrics scrape again (off by default since 2026-12-13).
+4. No gnmic processor is needed for LLDP. An `lldp-neighbor-presence` event-jq marker was
+   tried on 2026-12-13 and dropped: gNMI string leaves already reach Grafana as
+   `gnmi_lldp_neighbors_*` series (8 links verified), so the marker added nothing.

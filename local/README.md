@@ -39,7 +39,7 @@ The AWS/EKS path under `../k8s/` and `../terraform/` is unchanged.
 
 NetBox Cloud is **optional** for inventory-driven discovery (`groups/srl-hq.env.netbox.sample`). Default bring-up uses **CIDR** targets from ContainerLab mgmt IPs (`groups/srl-hq.env.sample`). See [`local/netbox/README.md`](local/netbox/README.md).
 
-**Note:** Stock SR Linux SNMP does not export the IEEE LLDP rem-table (LLDP protocol is still enabled). Alloy forks gnmic `*lldp_interface_neighbor*` to topology-exporter `POST /v1/metrics`; the exporter Reconciles `network_topology_edge_info` (`evidence=gnmi_lldp`). See [`docs/colocated-topology.md`](docs/colocated-topology.md).
+**Note:** Stock SR Linux SNMP does not export the IEEE LLDP rem-table (LLDP protocol is still enabled). gnmic LLDP neighbor leaves go straight to Grafana Cloud as `gnmi_lldp_neighbors_*` series (one per link). The topology-exporter fork that reconciled them into `network_topology_edge_info` is parked, see [`docs/history/topology-fork.md`](docs/history/topology-fork.md).
 
 ## Prerequisites
 
