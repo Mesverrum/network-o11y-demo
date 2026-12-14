@@ -104,6 +104,13 @@ spec:
                   name: grafana-cloud-credentials
                   key: GC_FM_TOKEN
                   optional: true
+            # Fleet's generated self_monitoring_* pipelines read sys.env("GCLOUD_RW_API_KEY") for the
+            # stack's own Prometheus/Loki. Same stack and write scopes as the primary OTLP key.
+            - name: GCLOUD_RW_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-cloud-credentials
+                  key: GC_OTLP_KEY
           securityContext:
             capabilities:
               add: ["NET_RAW"]
