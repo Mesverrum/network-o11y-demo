@@ -47,6 +47,7 @@ These are fixes the operator applies via Grafana Assistant / UI. **Do not overwr
 | **Interface errors/s** | `rate(ifInErrors{...}[$__rate_interval])` | raw `ifInErrors` divided by anything (it is cumulative) |
 | **Interface error %** | `100 * rate(ifInErrors{...}[$__rate_interval]) / (rate(ifHCInUcastPkts{...}[$__rate_interval]) + 1)` | raw counter over a packet rate |
 | **Device / interface labels** | `snmp_target`, `snmp_group`, `ifName`, `ifAlias`, `ifDescr` | `device_name`, `tags_snmp_group`, `if_interface_name`, `provider` on SNMP series |
+| **Collector filter** | `collector="ktranslate"` on every SNMP selector, including bare `{snmp_target=~"$instance"}` and `{__name__=~"snmp_.*"}` | Unfiltered SNMP names (the Fleet `snmp_exporter` comparison writes the same names with `collector="snmp_exporter"`, so counts double) |
 | **Ping** | `kentik_ping_*{snmp_target=~"$instance"}` (Alloy copies `device_name` to `snmp_target` at ingest, 2026-12-14) | `device_name` on ping series (gone) |
 | **Table rename / index keys** | Current label names (`ifName`, `snmp_group`) | Old names (a rename keyed on `if_interface_name` silently does nothing) |
 | **Flow bytes** | `max_over_time(network_io_by_flow_bytes[...])` | `rate(network_io_by_flow_bytes[...])` |

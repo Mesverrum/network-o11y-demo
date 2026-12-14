@@ -49,7 +49,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "label_replace((2 - ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}), \"iface_short\", \"e$1-$2\", \"ifDescr\", \"ethernet-(\\\\d+)/(\\\\d+)\")",
+          "expr": "label_replace((2 - ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}), \"iface_short\", \"e$1-$2\", \"ifDescr\", \"ethernet-(\\\\d+)/(\\\\d+)\")",
           "legendFormat": "oper-state:{{source}}:{{iface_short}}",
           "refId": "A",
           "editorMode": "code",
@@ -61,7 +61,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "label_replace(rate(ifHCOutOctets{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[$__rate_interval]) * 8, \"iface_short\", \"e$1-$2\", \"ifDescr\", \"ethernet-(\\\\d+)/(\\\\d+)\")",
+          "expr": "label_replace(rate(ifHCOutOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[$__rate_interval]) * 8, \"iface_short\", \"e$1-$2\", \"ifDescr\", \"ethernet-(\\\\d+)/(\\\\d+)\")",
           "legendFormat": "{{source}}:{{iface_short}}:out",
           "refId": "B",
           "editorMode": "code",
@@ -73,7 +73,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "label_replace(rate(ifHCInOctets{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[$__rate_interval]) * 8, \"iface_short\", \"e$1-$2\", \"ifDescr\", \"ethernet-(\\\\d+)/(\\\\d+)\")",
+          "expr": "label_replace(rate(ifHCInOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[$__rate_interval]) * 8, \"iface_short\", \"e$1-$2\", \"ifDescr\", \"ethernet-(\\\\d+)/(\\\\d+)\")",
           "legendFormat": "{{source}}:{{iface_short}}:in",
           "refId": "C",
           "editorMode": "code",
@@ -333,7 +333,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} == 1)",
+          "expr": "count(ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} == 1)",
           "legendFormat": "Up",
           "refId": "A",
           "editorMode": "code",
@@ -398,7 +398,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} == 2) or vector(0)",
+          "expr": "count(ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} == 2) or vector(0)",
           "legendFormat": "Down",
           "refId": "A",
           "editorMode": "code",
@@ -459,7 +459,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(ifHCInOctets{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m])) * 8",
+          "expr": "sum(rate(ifHCInOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m])) * 8",
           "legendFormat": "bps",
           "refId": "A",
           "editorMode": "code",
@@ -520,7 +520,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(ifHCOutOctets{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m])) * 8",
+          "expr": "sum(rate(ifHCOutOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m])) * 8",
           "legendFormat": "bps",
           "refId": "A",
           "editorMode": "code",
@@ -711,7 +711,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(max by (source) (sysUpTime{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} / 100))",
+          "expr": "min(max by (source) (sysUpTime{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} / 100))",
           "legendFormat": "Uptime",
           "refId": "A",
           "editorMode": "code",
@@ -1090,7 +1090,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count by (source) (ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} == 1)",
+          "expr": "count by (source) (ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} == 1)",
           "legendFormat": "",
           "refId": "C",
           "editorMode": "code",
@@ -1103,7 +1103,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (source) (rate(ifHCInOctets{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m]) * 8)",
+          "expr": "sum by (source) (rate(ifHCInOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m]) * 8)",
           "legendFormat": "",
           "refId": "D",
           "editorMode": "code",
@@ -1116,7 +1116,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (source) (rate(ifHCOutOctets{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m]) * 8)",
+          "expr": "sum by (source) (rate(ifHCOutOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"}[5m]) * 8)",
           "legendFormat": "",
           "refId": "E",
           "editorMode": "code",
@@ -1181,7 +1181,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (source) (sysUpTime{job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} / 100)",
+          "expr": "max by (source) (sysUpTime{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", source!=\"\"} / 100)",
           "legendFormat": "",
           "refId": "J",
           "editorMode": "code",

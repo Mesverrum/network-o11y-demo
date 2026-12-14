@@ -14,7 +14,7 @@ trap 'docker rm -f snmp-demo-validate >/dev/null 2>&1 || true; rm -rf "${WORK}"'
 cp "${FILE}" "${WORK}/config.alloy"
 chmod 644 "${WORK}/config.alloy"
 
-ENVS=(-e GC_OTLP_URL_2=http://127.0.0.1:9/otlp -e GC_OTLP_ACCOUNT_2=1 -e GC_OTLP_KEY_2=dummy)
+ENVS=(-e GC_OTLP_URL=http://127.0.0.1:9/otlp -e GC_OTLP_ACCOUNT=1 -e GC_OTLP_KEY=dummy)
 
 docker run --rm "${ENVS[@]}" -v "${WORK}/config.alloy:/etc/alloy/config.alloy:ro" \
   "${IMAGE}" validate --stability.level=experimental /etc/alloy/config.alloy

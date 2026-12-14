@@ -70,7 +70,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"} == 1)",
+          "expr": "count(ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"} == 1)",
           "legendFormat": "Up",
           "refId": "A",
           "editorMode": "code",
@@ -135,7 +135,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"} == 2) or vector(0)",
+          "expr": "count(ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"} == 2) or vector(0)",
           "legendFormat": "Down",
           "refId": "A",
           "editorMode": "code",
@@ -196,7 +196,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(count by (job) (ifHCInOctets{job=~\"integrations/snmp/(spine|leaf).*\"}))",
+          "expr": "count(count by (job) (ifHCInOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\"}))",
           "legendFormat": "Devices",
           "refId": "A",
           "editorMode": "code",
@@ -257,7 +257,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(ifHCInOctets{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"})",
+          "expr": "count(ifHCInOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"})",
           "legendFormat": "Interfaces",
           "refId": "A",
           "editorMode": "code",
@@ -326,7 +326,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg(rate(ifInErrors{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"}[$__rate_interval]))",
+          "expr": "avg(rate(ifInErrors{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"}[$__rate_interval]))",
           "legendFormat": "Errors/s",
           "refId": "A",
           "editorMode": "code",
@@ -395,7 +395,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg(rate(ifInDiscards{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"}[$__rate_interval]))",
+          "expr": "avg(rate(ifInDiscards{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\"}[$__rate_interval]))",
           "legendFormat": "Discards/s",
           "refId": "A",
           "editorMode": "code",
@@ -468,7 +468,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifHCInOctets{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval]) * 8",
+          "expr": "rate(ifHCInOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval]) * 8",
           "legendFormat": "{{source}} {{ifDescr}}",
           "refId": "A",
           "editorMode": "code",
@@ -528,7 +528,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifHCOutOctets{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval]) * 8",
+          "expr": "rate(ifHCOutOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval]) * 8",
           "legendFormat": "{{source}} {{ifDescr}}",
           "refId": "A",
           "editorMode": "code",
@@ -601,7 +601,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifInErrors{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifInErrors{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{source}} {{ifDescr}}",
           "refId": "A",
           "editorMode": "code",
@@ -661,7 +661,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifOutErrors{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifOutErrors{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{source}} {{ifDescr}}",
           "refId": "A",
           "editorMode": "code",
@@ -721,7 +721,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifInDiscards{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifInDiscards{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{source}} {{ifDescr}}",
           "refId": "A",
           "editorMode": "code",
@@ -781,7 +781,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifOutDiscards{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifOutDiscards{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{source}} {{ifDescr}}",
           "refId": "A",
           "editorMode": "code",
@@ -930,7 +930,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (source, ifDescr) (ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"})",
+          "expr": "max by (source, ifDescr) (ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"})",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -943,7 +943,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (source, ifDescr) (rate(ifHCInOctets{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[5m]) * 8)",
+          "expr": "max by (source, ifDescr) (rate(ifHCInOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[5m]) * 8)",
           "legendFormat": "",
           "refId": "B",
           "editorMode": "code",
@@ -956,7 +956,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (source, ifDescr) (rate(ifHCOutOctets{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[5m]) * 8)",
+          "expr": "max by (source, ifDescr) (rate(ifHCOutOctets{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"}[5m]) * 8)",
           "legendFormat": "",
           "refId": "C",
           "editorMode": "code",
@@ -1067,7 +1067,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (source, ifDescr) (ifOperStatus{job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"})",
+          "expr": "max by (source, ifDescr) (ifOperStatus{collector=\"ktranslate\",job=~\"integrations/snmp/(spine|leaf).*\", job=~\"integrations/snmp/$device\", ifDescr=~\"$interface\"})",
           "legendFormat": "{{source}} {{ifDescr}}",
           "refId": "A",
           "editorMode": "code",

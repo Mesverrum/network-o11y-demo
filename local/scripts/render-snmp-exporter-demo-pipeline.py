@@ -21,7 +21,7 @@ to gauges the same way the ktranslate path does it, so rate() works and OTLP doe
 not append _total.
 
 remotecfg runs in an isolated scope: no local components, so the pipeline ships its
-own OTLP sink on the GC_OTLP_*_2 env (networko11ydev).
+own OTLP sink on the GC_OTLP_* env (networko11ydev).
 
   python local/scripts/render-snmp-exporter-demo-pipeline.py            # write the file
   python local/scripts/render-snmp-exporter-demo-pipeline.py --check    # exit 1 if stale
@@ -146,7 +146,7 @@ def render() -> str:
 //   snmp_variant="stock"   embedded snmp_exporter config (if_mib, system, ip_mib)
 //   snmp_variant="custom"  embedded + converted Nokia SR Linux modules (config_merge_strategy = "merge")
 // Matcher: lab="network-o11y-demo", role="network-snmp"
-// remotecfg runs isolated: this pipeline carries its own OTLP sink (GC_OTLP_*_2 = networko11ydev).
+// remotecfg runs isolated: this pipeline carries its own OTLP sink (GC_OTLP_* = networko11ydev).
 
 prometheus.exporter.snmp "stock" {{
   targets = {target_list(STOCK_MODULES, "stock")}
@@ -227,13 +227,13 @@ otelcol.processor.batch "snmp_exporter_demo" {{
 }}
 
 otelcol.auth.basic "snmp_exporter_demo" {{
-  username = sys.env("GC_OTLP_ACCOUNT_2")
-  password = sys.env("GC_OTLP_KEY_2")
+  username = sys.env("GC_OTLP_ACCOUNT")
+  password = sys.env("GC_OTLP_KEY")
 }}
 
 otelcol.exporter.otlphttp "snmp_exporter_demo" {{
   client {{
-    endpoint = sys.env("GC_OTLP_URL_2")
+    endpoint = sys.env("GC_OTLP_URL")
     auth     = otelcol.auth.basic.snmp_exporter_demo.handler
   }}
 }}

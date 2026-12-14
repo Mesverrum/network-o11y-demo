@@ -273,7 +273,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(sysUpTime{job=\"integrations/snmp/$device\"} / 100)",
+          "expr": "max(sysUpTime{collector=\"ktranslate\",job=\"integrations/snmp/$device\"} / 100)",
           "legendFormat": "Uptime",
           "refId": "A",
           "editorMode": "code",
@@ -781,7 +781,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifHCInOctets{job=\"integrations/snmp/$device\"}[$__rate_interval]) * 8",
+          "expr": "rate(ifHCInOctets{collector=\"ktranslate\",job=\"integrations/snmp/$device\"}[$__rate_interval]) * 8",
           "legendFormat": "{{ifDescr}}",
           "refId": "A",
           "editorMode": "code",
@@ -841,7 +841,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(ifHCOutOctets{job=\"integrations/snmp/$device\"}[$__rate_interval]) * 8",
+          "expr": "rate(ifHCOutOctets{collector=\"ktranslate\",job=\"integrations/snmp/$device\"}[$__rate_interval]) * 8",
           "legendFormat": "{{ifDescr}}",
           "refId": "A",
           "editorMode": "code",

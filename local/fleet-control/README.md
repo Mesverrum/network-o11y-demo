@@ -133,8 +133,9 @@ Host findings that block an apply:
   host is now deploy-only; see "Host checkout" below.
 - `local/listeners.json` is absent on the host, so the generator uses its
   built-in defaults. The Fleet listeners match those defaults.
-- `ktranslate-snmp-test-hq` is still running as the manual test Deployment, next
-  to the real `ktranslate-snmp-srl-{hq,branch1,branch2}`.
+- Resolved 2026-12-10: the manual `ktranslate-snmp-test-hq` Deployment was deleted
+  (see below). A cluster check on 2026-12-13 lists only the nine generated
+  Deployments in `network-lab`.
 
 ### Read-only diff against live (2026-12-10, scratch only)
 
@@ -173,9 +174,8 @@ Nothing was applied, and the `/opt` checkout was not written.
 - Three poller ConfigMaps differ only by a comment block and the order of two
   `TIMETRA-*` MIBs. The change is cosmetic. Pods do not restart on ConfigMap
   changes alone.
-- `ktranslate-snmp-test-hq` and `hub-canary` are live but not in the kustomization.
-  `apply -k` does not prune them, so they stay. `ktranslate-snmp-test-hq` polls
-  the same `srl-hq` devices, so the data is duplicated until it is removed.
+- At the time, `ktranslate-snmp-test-hq` and `hub-canary` were live outside the
+  kustomization (`apply -k` does not prune). Both are gone as of 2026-12-13.
 - The `k3s` apply path runs `deploy-ktranslate-golden.sh`, which sources the host's
   `.env` and runs the generator in the repo's working tree. Since the reset the
   working tree is origin, so this check now holds for `/opt` itself.
