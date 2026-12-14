@@ -74,10 +74,16 @@ otelcol.processor.transform "log_names" {
   log_statements {
     context = "log"
     statements = [
-      // Most lab log bodies are plain strings (docker, collectors); only map bodies carry
-      // the event fields. Indexing a string body is an error, so gate on IsMap first.
+      // ktranslate event lines can arrive as a JSON string body. Parse those that name
+      // device_name into a map, so the key can be renamed like any map body.
+      `set(body, ParseJSON(body)) where IsString(body) and IsMatch(body, "^[{].*device_name")`,
+      // Most other bodies are plain strings (docker, collectors) or maps without the key.
+      // Indexing a string body is an error, so gate on IsMap first.
       `set(body["snmp_target"], body["device_name"]) where IsMap(body) and body["device_name"] != nil`,
       `delete_key(body, "device_name") where IsMap(body) and body["device_name"] != nil`,
+      // Some receivers (Alloy snmptrap/syslog join) put device_name on the log attributes.
+      `set(attributes["snmp_target"], attributes["device_name"]) where attributes["device_name"] != nil`,
+      `delete_key(attributes, "device_name") where attributes["device_name"] != nil`,
     ]
   }
 
