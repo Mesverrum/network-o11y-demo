@@ -26,16 +26,25 @@ info() { echo "==> $*"; }
 cmd="${1:-start}"
 
 build() {
-  command -v go >/dev/null || die "go not found (build on WSL host)"
-  info "Building static linux/amd64 binary..."
-  cd "${APP_DIR}"
-  go mod tidy
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o join-app .
-  info "Built ${BIN} ($(du -h join-app | awk '{print $1}'))"
+  if command -v go >/dev/null; then
+    info "Building static linux/amd64 binary..."
+    cd "${APP_DIR}"
+    go mod tidy
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o join-app .
+  else
+    command -v docker >/dev/null || die "go or docker required to build join-app"
+    info "go not found, building in golang container..."
+    docker run --rm -v "${APP_DIR}:/src" -w /src \
+      -e CGO_ENABLED=0 -e GOOS=linux -e GOARCH=amd64 \
+      golang:1.22-alpine sh -c 'go build -trimpath -ldflags="-s -w" -o join-app .'
+  fi
+  info "Built ${BIN} ($(du -h "${BIN}" | awk '{print $1}'))"
 }
 
 deploy_bin() {
-  build
+  if [[ "${JOIN_APP_SKIP_BUILD:-0}" != "1" || ! -x "${BIN}" ]]; then
+    build
+  fi
   for c in client1 client2; do
     docker inspect "$c" >/dev/null 2>&1 || die "container ${c} not found — is the lab up?"
     docker cp "${BIN}" "${c}:${REMOTE}"

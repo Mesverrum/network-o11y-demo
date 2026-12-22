@@ -238,4 +238,26 @@ if docker inspect "$netbox_web" >/dev/null 2>&1; then
   fi
 fi
 
+# join-app generates the Clos trace/flow join demo traffic (client1 -> client2 :8080).
+# Keep it running on both clients; softflowd already captures eth1 flows.
+join_running() {
+  docker exec "$1" pgrep -f /usr/local/bin/join-app >/dev/null 2>&1
+}
+if [[ "$(docker inspect -f '{{.State.Running}}' client1 2>/dev/null || echo false)" == "true" \
+   && "$(docker inspect -f '{{.State.Running}}' client2 2>/dev/null || echo false)" == "true" ]]; then
+  if ! join_running client1 || ! join_running client2; then
+    if cooldown_ok "join-app"; then
+      log "join-app not running on client1/client2, starting"
+      if bash "${ROOT}/scripts/join-app-colocated.sh" start >>"$STATE_DIR/join-app.log" 2>&1; then
+        emit_watch "start_join_app" "client1,client2" "process_missing" "ok"
+      else
+        emit_watch "start_join_app" "client1,client2" "process_missing" "failed"
+      fi
+      mark "join-app"
+    else
+      log "join-app down, still in cooldown"
+    fi
+  fi
+fi
+
 log "pass complete"

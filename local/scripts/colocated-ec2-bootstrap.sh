@@ -180,4 +180,7 @@ install -m 0644 "${LAB_ROOT}/scripts/lab-journal-otlp.service" /etc/systemd/syst
 systemctl daemon-reload
 systemctl enable --now network-o11y-watch.timer lab-journal-otlp.service
 
+log "starting join-app (Clos trace/flow join demo; watch timer keeps it alive)"
+bash "${LAB_ROOT}/scripts/join-app-colocated.sh" start || log "join-app start failed at bootstrap; colocated-watch will retry"
+
 log "fabric=$(systemctl is-active network-o11y-fabric) telemetry=$(systemctl is-active network-o11y-telemetry) sidecar=$(systemctl is-active ktrans-sidecar 2>/dev/null || echo inactive)"
