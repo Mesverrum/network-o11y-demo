@@ -1,27 +1,26 @@
 # SNMP coverage: ktranslate (Fleet control plane) vs stock Alloy prometheus.exporter.snmp
 
-Measured 2026-12-12 00:13 UTC on networko11ydev with `local/scripts/snmp-coverage-compare.py`. Counts are series with a
-`snmp_target` label seen in the last 3m. Scrape bookkeeping (`scrape_*`, `snmp_scrape_*`, `target_info`) is excluded.
+Measured 2026-12-22 19:22 UTC on networko11ydev with `local/scripts/snmp-coverage-compare.py`. Counts are series with a
+`snmp_target` label seen in the last 5m. Scrape bookkeeping (`scrape_*`, `snmp_scrape_*`, `target_info`) is excluded.
 
 | Source | Selector | Metric names | Series | Devices |
 |---|---|---:|---:|---:|
-| ktranslate | `{collector="ktranslate"}` | 36 | 927 | 5 |
-| stock | `{collector="snmp_exporter",snmp_variant="stock"}` | 51 | 12404 | 5 |
-| custom | `{collector="snmp_exporter",snmp_variant="custom"}` | 60 | 1965 | 5 |
+| ktranslate | `{collector="ktranslate"}` | 36 | 955 | 5 |
+| snmp_exporter | `{collector="snmp_exporter"}` | 60 | 1965 | 5 |
 
 ## Series per device
 
-| Device | ktranslate | stock | custom |
-|---|---:|---:|---:|
-| leaf-br1 | 171 | 2509 | 421 |
-| leaf-br2 | 171 | 2509 | 421 |
-| leaf1 | 202 | 2509 | 421 |
-| leaf2 | 176 | 2509 | 383 |
-| spine1 | 331 | 2583 | 571 |
+| Device | ktranslate | snmp_exporter |
+|---|---:|---:|
+| leaf-br1 | 174 | 424 |
+| leaf-br2 | 190 | 424 |
+| leaf1 | 187 | 424 |
+| leaf2 | 176 | 424 |
+| spine1 | 299 | 576 |
 
 ## Metric names
 
-### ktranslate and snmp_exporter (stock+custom) (23)
+### ktranslate and snmp_exporter (23)
 
 - standard IF-MIB / system: `ifAdminStatus`, `ifHCInBroadcastPkts`, `ifHCInMulticastPkts`, `ifHCInOctets`, `ifHCInUcastPkts`, `ifHCOutBroadcastPkts`, `ifHCOutMulticastPkts`, `ifHCOutOctets`, `ifHCOutUcastPkts`, `ifInDiscards`, `ifInErrors`, `ifOperStatus`, `ifOutDiscards`, `ifOutErrors`, `sysUpTime`, `up`
 - vendor/computed (snmp_*): `snmp_CPU`, `snmp_MemoryFree`, `snmp_MemoryUsed`, `snmp_Temperature`, `snmp_tmnxHwOperState`, `snmp_tmnxPhysChassisFanOperStatus`, `snmp_tmnxPhysChassisPMOutputStatus`
@@ -39,14 +38,14 @@ Measured 2026-12-12 00:13 UTC on networko11ydev with `local/scripts/snmp-coverag
 
 ## Interfaces per device (ifHCInOctets)
 
-| Device | stock, all ifIndex | stock, admin-up (ifAdminStatus==1) | custom (admin-up filter, last 3m) | ktranslate |
-|---|---:|---:|---:|---:|
-| leaf-br1 | 64 | 8 | 8 | 8 |
-| leaf-br2 | 64 | 8 | 8 | 8 |
-| leaf1 | 64 | 7 | 8 | 8 |
-| leaf2 | 64 | 8 | 8 | 8 |
-| spine1 | 66 | 12 | 12 | 12 |
+| Device | snmp_exporter (admin-up filter, last 5m) | ktranslate |
+|---|---:|---:|
+| leaf-br1 | 8 | 8 |
+| leaf-br2 | 8 | 8 |
+| leaf1 | 64 | 8 |
+| leaf2 | 8 | 8 |
+| spine1 | 12 | 12 |
 
-Stock walks every ifIndex. Its admin-up count matches ktranslate on every device. The custom variant replaces
-if_mib with column-level walks plus a dynamic filter on ifAdminStatus (`^1$`), so it polls only admin-up interfaces.
+The snmp_exporter pipeline replaces if_mib with column-level walks plus a dynamic filter on
+ifAdminStatus (`^1$`), so it polls only admin-up interfaces, like ktranslate.
 

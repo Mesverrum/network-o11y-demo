@@ -2,20 +2,23 @@
 """Render the stock-Alloy snmp_exporter demo as one Fleet pipeline.
 
 Purpose: measure how much SNMP coverage the official Alloy component
-(prometheus.exporter.snmp, embedded snmp_exporter config) gives the SRL fabric
-compared with ktranslate, and what it takes to close the vendor gap.
+(prometheus.exporter.snmp, embedded snmp_exporter config merged with converted
+vendor modules) gives the SRL fabric compared with ktranslate.
 
-Two components, same five devices, no fork:
+One component, same five devices, no fork:
 
-  stock   embedded snmp.yml only. Modules if_mib, system, ip_mib.
-  custom  config_merge_strategy = "merge": the embedded config plus the three
-          Nokia SR Linux modules converted from kentik/snmp-profiles
-          (fixtures/alloy-snmp/modules/nokia/). Polls the stock modules AND the
-          Nokia modules, so custom = stock + vendor delta. Its if_mib is the stock
-          module with column-level walks and a dynamic filter on ifAdminStatus
-          (admin-up only), replacing the embedded if_mib for this component.
+  demo  config_merge_strategy = "merge": the embedded config plus the three
+        Nokia SR Linux modules converted from kentik/snmp-profiles
+        (fixtures/alloy-snmp/modules/nokia/). Polls the stock modules AND the
+        Nokia modules. Its if_mib is the stock
+        module with column-level walks and a dynamic filter on ifAdminStatus
+        (admin-up only), replacing the embedded if_mib for this component.
 
-Series are labelled collector="snmp_exporter" and snmp_variant="stock|custom" so
+(The embedded-only "stock" variant that ran alongside this one was removed on
+2026-12-22: it duplicated every interface series without adding coverage the
+merged config does not already provide.)
+
+Series are labelled collector="snmp_exporter" so
 they sit next to collector="ktranslate" on networko11ydev. Counters are converted
 to gauges the same way the ktranslate path does it, so rate() works and OTLP does
 not append _total.
@@ -41,8 +44,7 @@ NOKIA_MODULES = ["nokia_srlinux", "nokia_srlinux_sensors", "nokia_srlinux_ext"]
 STOCK_MODULES = ["if_mib", "system", "ip_mib"]
 STOCK_YML = ROOT / "fixtures" / "alloy-snmp" / "snmp-stock.yml"
 IF_ADMIN_STATUS = "1.3.6.1.2.1.2.2.1.7"
-# custom variant only: poll admin-up interfaces (what ktranslate effectively does).
-# The stock variant stays the unmodified embedded config.
+# Poll admin-up interfaces only (what ktranslate effectively does).
 ADMIN_UP_IF_MIB = True
 
 # Pinned clab management IPs (local/topology-colocated.clab.yml). Official Alloy has no
@@ -119,7 +121,7 @@ def build_custom_config() -> str:
     return yaml.dump({"modules": modules}, Dumper=NoAlias, sort_keys=False, width=10000)
 
 
-def target_list(modules: list[str], variant: str) -> str:
+def target_list(modules: list[str]) -> str:
     rows = []
     for name, addr, group in DEVICES:
         rows.append(
@@ -131,7 +133,6 @@ def target_list(modules: list[str], variant: str) -> str:
             '      "walk_params"  = "lab",\n'
             f'      "snmp_target"  = "{name}",\n'
             f'      "snmp_group"   = "{group}",\n'
-            f'      "snmp_variant" = "{variant}",\n'
             "    },"
         )
     return "[\n" + "\n".join(rows) + "\n  ]"
@@ -143,24 +144,15 @@ def render() -> str:
 //
 // Stock Grafana Alloy prometheus.exporter.snmp against the five SRL devices, delivered
 // by Fleet Management. Compare collector="snmp_exporter" with collector="ktranslate".
-//   snmp_variant="stock"   embedded snmp_exporter config (if_mib, system, ip_mib)
-//   snmp_variant="custom"  embedded + converted Nokia SR Linux modules (config_merge_strategy = "merge")
+// Embedded snmp_exporter config merged with converted Nokia SR Linux modules
+// (config_merge_strategy = "merge"): stock modules plus the vendor delta.
 // Matcher: lab="network-o11y-demo", role="network-snmp"
 // remotecfg runs isolated: this pipeline carries its own OTLP sink (GC_OTLP_* = networko11ydev).
 
-prometheus.exporter.snmp "stock" {{
-  targets = {target_list(STOCK_MODULES, "stock")}
-
-  walk_param "lab" {{
-    retries = 1
-    timeout = "10s"
-  }}
-}}
-
-prometheus.exporter.snmp "custom" {{
+prometheus.exporter.snmp "demo" {{
   config                = {river_str(cfg)}
   config_merge_strategy = "merge"
-  targets = {target_list(STOCK_MODULES + NOKIA_MODULES, "custom")}
+  targets = {target_list(STOCK_MODULES + NOKIA_MODULES)}
 
   walk_param "lab" {{
     retries = 1
@@ -169,10 +161,7 @@ prometheus.exporter.snmp "custom" {{
 }}
 
 discovery.relabel "snmp_exporter_demo" {{
-  targets = array.concat(
-    prometheus.exporter.snmp.stock.targets,
-    prometheus.exporter.snmp.custom.targets,
-  )
+  targets = prometheus.exporter.snmp.demo.targets
 
   // The embedded exporter sets instance to the component id. Use the device, like the
   // Grafana Cloud snmp integration contract (instance = device).

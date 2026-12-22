@@ -4,9 +4,8 @@
 Reads networko11ydev through gcx and compares, per source, the metric names and series counts that carry
 a snmp_target label:
 
-  ktranslate   collector="ktranslate"
-  stock        collector="snmp_exporter", snmp_variant="stock"   (embedded snmp_exporter config)
-  custom       collector="snmp_exporter", snmp_variant="custom"  (embedded + converted Nokia modules)
+  ktranslate      collector="ktranslate"
+  snmp_exporter   collector="snmp_exporter"  (embedded config merged with converted Nokia modules)
 
   python local/scripts/snmp-coverage-compare.py [--context networko11ydev] [--out local/docs/snmp-exporter-vs-ktranslate-coverage.md]
 
@@ -27,8 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 SOURCES = {
     "ktranslate": 'collector="ktranslate"',
-    "stock": 'collector="snmp_exporter",snmp_variant="stock"',
-    "custom": 'collector="snmp_exporter",snmp_variant="custom"',
+    "snmp_exporter": 'collector="snmp_exporter"',
 }
 # Exporter bookkeeping (not device telemetry), Prometheus recording rules (name contains ":"), and
 # Grafana's own alert series are excluded from every source.
@@ -82,10 +80,9 @@ def main() -> int:
     for k in SOURCES:
         print(f"{k:11s} metric names={len(data[k]):4d} series={sum(data[k].values()):6d} devices={len(dev[k])}")
 
-    kt, st, cu = set(data["ktranslate"]), set(data["stock"]), set(data["custom"])
-    ex = st | cu
+    kt, ex = set(data["ktranslate"]), set(data["snmp_exporter"])
     rows = {
-        "ktranslate and snmp_exporter (stock+custom)": sorted(kt & ex),
+        "ktranslate and snmp_exporter": sorted(kt & ex),
         "ktranslate only": sorted(kt - ex),
         "snmp_exporter only": sorted(ex - kt),
     }
@@ -117,21 +114,19 @@ def main() -> int:
         for fam, ns in sorted(by_fam.items()):
             md.append(f"- {fam}: " + ", ".join(f"`{n}`" for n in ns))
         md.append("")
-    # Interface cardinality: stock walks every ifIndex, ktranslate emits fewer. Check admin-up
-    # interfaces on both sides before calling that a coverage gap.
+    # Interface cardinality: the snmp_exporter pipeline polls admin-up interfaces only
+    # (dynamic ifAdminStatus filter), so compare its ifIndex count with ktranslate ifNames.
     ifaces = []
     for d in sorted(dev["ktranslate"]):
-        stock_up = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifAdminStatus",collector="snmp_exporter",snmp_variant="stock",snmp_target="{d}"}}[10m]) == 1)')
         kt_if = q(a.context, f'count by (ifName) (last_over_time({{__name__="ifHCInOctets",collector="ktranslate",snmp_target="{d}"}}[10m]))')
-        stock_all = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifHCInOctets",collector="snmp_exporter",snmp_variant="stock",snmp_target="{d}"}}[10m]))')
-        cust = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifHCInOctets",collector="snmp_exporter",snmp_variant="custom",snmp_target="{d}"}}[{a.window}]))')
-        ifaces.append((d, len(stock_all), len(stock_up), len(cust), len(kt_if)))
+        ex_if = q(a.context, f'count by (ifIndex) (last_over_time({{__name__="ifHCInOctets",collector="snmp_exporter",snmp_target="{d}"}}[{a.window}]))')
+        ifaces.append((d, len(ex_if), len(kt_if)))
     md += ["", "## Interfaces per device (ifHCInOctets)", "",
-           f"| Device | stock, all ifIndex | stock, admin-up (ifAdminStatus==1) | custom (admin-up filter, last {a.window}) | ktranslate |",
-           "|---|---:|---:|---:|---:|"]
-    md += [f"| {d} | {s_all} | {s_up} | {c} | {k} |" for d, s_all, s_up, c, k in ifaces]
-    md += ["", "Stock walks every ifIndex. Its admin-up count matches ktranslate on every device. The custom variant replaces",
-           "if_mib with column-level walks plus a dynamic filter on ifAdminStatus (`^1$`), so it polls only admin-up interfaces.", ""]
+           f"| Device | snmp_exporter (admin-up filter, last {a.window}) | ktranslate |",
+           "|---|---:|---:|"]
+    md += [f"| {d} | {e} | {k} |" for d, e, k in ifaces]
+    md += ["", "The snmp_exporter pipeline replaces if_mib with column-level walks plus a dynamic filter on",
+           "ifAdminStatus (`^1$`), so it polls only admin-up interfaces, like ktranslate.", ""]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text("\n".join(md) + "\n", encoding="utf-8", newline="\n")
     print("wrote", a.out)
