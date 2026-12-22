@@ -17,7 +17,7 @@ OUT = ROOT / ".dash-payloads" / "network-join-demo.json"
 
 DS = {"type": "prometheus", "uid": "${datasource}"}
 TEMPO = {"type": "tempo", "uid": "${tempo}"}
-CLOS = 'device_name=~"$device"'
+CLOS = 'snmp_target=~"$device",collector="ktranslate"'
 TESTER = 'tester_id="$tester_id"'
 FLOW_MATCH = (
     'network_peer_address="$peer_addr",network_peer_port="$peer_port"'
@@ -79,8 +79,8 @@ Join key: `span.network.peer.*` = `network_peer_*`. Path is LLDP **candidates**,
 Change **Peer addr / Peer port** in the dashboard header to pivot both panels together.
 """
 
-    path_dev = 'device_name=~"spine1|leaf1|leaf2"'
-    path_if = 'if_interface_name=~"ethernet-1/(1|2|49)"'
+    path_dev = 'snmp_target=~"spine1|leaf1|leaf2",collector="ktranslate"'
+    path_if = 'ifName=~"ethernet-1/(1|2|49)"'
     # Investigation subway: service + EVPN clients + Clos only
     invest_nodes = (
         "("
@@ -196,9 +196,9 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
                     "name": "device",
                     "type": "query",
                     "datasource": DS,
-                    "definition": 'label_values(kentik_snmp_Uptime{device_name=~"spine1|leaf1|leaf2"}, device_name)',
+                    "definition": 'label_values(up{job_snmp="integrations/snmp",collector="ktranslate",snmp_target=~"spine1|leaf1|leaf2"}, snmp_target)',
                     "query": {
-                        "query": 'label_values(kentik_snmp_Uptime{device_name=~"spine1|leaf1|leaf2"}, device_name)',
+                        "query": 'label_values(up{job_snmp="integrations/snmp",collector="ktranslate",snmp_target=~"spine1|leaf1|leaf2"}, snmp_target)',
                         "refId": "StandardVariableQuery",
                     },
                     "current": {"text": "All", "value": "$__all"},
@@ -339,8 +339,8 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
             "targets": [
                 {
                     "refId": "A",
-                    "expr": f"kentik_snmp_CPU{{{path_dev}}}",
-                    "legendFormat": "{{device_name}}",
+                    "expr": f"snmp_CPU{{{path_dev}}}",
+                    "legendFormat": "{{snmp_target}}",
                 }
             ],
             "fieldConfig": {
@@ -369,10 +369,10 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
                 {
                     "refId": "A",
                     "expr": (
-                        f"sum by (device_name, if_interface_name) ("
-                        f"rate(kentik_snmp_ifInErrors{{{path_dev},{path_if}}}[$__rate_interval]))"
+                        f"sum by (snmp_target, ifName) ("
+                        f"rate(ifInErrors{{{path_dev},{path_if}}}[$__rate_interval]))"
                     ),
-                    "legendFormat": "{{device_name}} {{if_interface_name}}",
+                    "legendFormat": "{{snmp_target}} {{ifName}}",
                 }
             ],
             "fieldConfig": {
@@ -554,7 +554,7 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
                             "network_peer_address": "peer.addr",
                             "network_peer_port": "peer.port",
                             "network_transport": "transport",
-                            "device_name": "exporter",
+                            "snmp_target": "exporter",
                             "Value": "bytes",
                         },
                     },
@@ -776,7 +776,7 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
                             "network_peer_port": "peer.port",
                             "network_transport": "transport",
                             "network_protocol_name": "proto.name",
-                            "device_name": "exporter",
+                            "snmp_target": "exporter",
                             "Value": "bytes",
                         },
                     },
@@ -958,13 +958,13 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
             "targets": [
                 {
                     "refId": "A",
-                    "expr": f"sum by (device_name, if_interface_name) (rate(kentik_snmp_ifInErrors{{{CLOS}}}[$__rate_interval]))",
-                    "legendFormat": "{{device_name}} {{if_interface_name}} in",
+                    "expr": f"sum by (snmp_target, ifName) (rate(ifInErrors{{{CLOS}}}[$__rate_interval]))",
+                    "legendFormat": "{{snmp_target}} {{ifName}} in",
                 },
                 {
                     "refId": "B",
-                    "expr": f"sum by (device_name, if_interface_name) (rate(kentik_snmp_ifOutErrors{{{CLOS}}}[$__rate_interval]))",
-                    "legendFormat": "{{device_name}} {{if_interface_name}} out",
+                    "expr": f"sum by (snmp_target, ifName) (rate(ifOutErrors{{{CLOS}}}[$__rate_interval]))",
+                    "legendFormat": "{{snmp_target}} {{ifName}} out",
                 },
             ],
             "fieldConfig": {
@@ -989,8 +989,8 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
             "targets": [
                 {
                     "refId": "A",
-                    "expr": f"kentik_snmp_CPU{{{CLOS}}}",
-                    "legendFormat": "{{device_name}}",
+                    "expr": f"snmp_CPU{{{CLOS}}}",
+                    "legendFormat": "{{snmp_target}}",
                 }
             ],
             "fieldConfig": {
@@ -1019,7 +1019,7 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
             "targets": [
                 {
                     "refId": "A",
-                    "expr": f"count(kentik_snmp_Uptime{{{CLOS}}})",
+                    "expr": f'count(up{{{CLOS},job_snmp="integrations/snmp"}})',
                     "instant": True,
                 }
             ],
@@ -1082,7 +1082,7 @@ Change **Peer addr / Peer port** in the dashboard header to pivot both panels to
             "targets": [
                 {
                     "refId": "A",
-                    "expr": f"sum(kentik_snmp_ifInErrors{{{CLOS}}})",
+                    "expr": f"sum(ifInErrors{{{CLOS}}})",
                     "instant": True,
                 }
             ],

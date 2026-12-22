@@ -131,7 +131,7 @@ def import_via_gcx(gcx: Path, context: str) -> int:
         ("flows", "count(network_io_by_flow_bytes)"),
         ("topo_dev", f'count(network_topology_device_info{{tester_id="{tid}"}})'),
         ("topo_edge", f'count(network_topology_edge_info{{tester_id="{tid}"}})'),
-        ("uptime", 'count(kentik_snmp_Uptime{device_name=~"spine1|leaf1|leaf2"})'),
+        ("uptime", 'count(up{job_snmp="integrations/snmp",collector="ktranslate",snmp_target=~"spine1|leaf1|leaf2"})'),
     ]
     for name, expr in probes:
         from urllib.parse import quote
